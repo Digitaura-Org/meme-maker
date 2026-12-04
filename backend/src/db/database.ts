@@ -42,7 +42,9 @@ class DatabaseManager {
 			"INSERT INTO categories (id, name, nameAr, icon) VALUES (?, ?, ?, ?)",
 			[category.id, category.name, category.nameAr, category.icon]
 		);
-		return this.getCategoryById(category.id)!;
+		const created = await this.getCategoryById(category.id);
+		if (!created) throw new Error(`Category ${category.id} not found after create`);
+		return created;
 	}
 
 	async updateCategory(id: string, updates: Partial<Category>): Promise<Category | undefined> {
@@ -103,7 +105,9 @@ class DatabaseManager {
 			"INSERT INTO subcategories (id, category_id, name, nameAr) VALUES (?, ?, ?, ?)",
 			[subcategory.id, subcategory.category_id, subcategory.name, subcategory.nameAr]
 		);
-		return this.getSubcategoryById(subcategory.id)!;
+		const created = await this.getSubcategoryById(subcategory.id);
+		if (!created) throw new Error(`Subcategory ${subcategory.id} not found after create`);
+		return created;
 	}
 
 	async updateSubcategory(id: string, updates: Partial<Subcategory>): Promise<Subcategory | undefined> {
@@ -206,7 +210,9 @@ class DatabaseManager {
 				meme.downloads || 0,
 			]
 		);
-		return this.getMemeById(meme.id)!;
+		const created = await this.getMemeById(meme.id);
+		if (!created) throw new Error(`Meme ${meme.id} not found after create`);
+		return created;
 	}
 
 	async updateMeme(id: string, updates: Partial<Meme>): Promise<Meme | undefined> {
@@ -312,7 +318,9 @@ class DatabaseManager {
 				template.subcategory_id || null,
 			]
 		);
-		return this.getTemplateById(template.id)!;
+		const created = await this.getTemplateById(template.id);
+		if (!created) throw new Error(`Template ${template.id} not found after create`);
+		return created;
 	}
 
 	async updateTemplate(id: string, updates: Partial<MemeTemplate>): Promise<MemeTemplate | undefined> {
