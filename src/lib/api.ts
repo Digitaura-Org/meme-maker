@@ -1,0 +1,367 @@
+const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3001/api";
+const FILE_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, "");
+
+/** Turn a stored path (`/uploads/...`) or absolute URL into a loadable file URL. */
+export function getFileUrl(path: string): string {
+  if (!path) return path;
+  if (/^(https?:|data:|blob:)/i.test(path)) return path;
+  return `${FILE_ORIGIN}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
+// Get auth token from localStorage
+const getAuthToken = (): string | null => {
+  return localStorage.getItem("admin_token");
+};
+
+// Set auth token in localStorage
+export const setAuthToken = (token: string): void => {
+  localStorage.setItem("admin_token", token);
+};
+
+// Remove auth token from localStorage
+export const removeAuthToken = (): void => {
+  localStorage.removeItem("admin_token");
+};
+
+// Get headers with auth token if available
+const getAuthHeaders = (): HeadersInit => {
+  const token = getAuthToken();
+  const headers: HeadersInit = { "Content-Type": "application/json" };
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+  return headers;
+};
+
+/** Throw an Error carrying the server's message when it sent one. */
+async function failWith(response: Response, fallback: string): Promise<never> {
+  if (response.status === 401) throw new Error("Authentication required");
+  let message = fallback;
+  try {
+    const body = await response.json();
+    if (body?.error) message = body.details ? `${body.error}: ${body.details}` : body.error;
+  } catch {
+    // body was not JSON
+  }
+  throw new Error(message);
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  nameAr: string;
+  icon: string;
+  subcategories?: Subcategory[];
+}
+
+export interface Subcategory {
+  id: string;
+  category_id: string;
+  name: string;
+  nameAr: string;
+}
+
+export interface Meme {
+  id: string;
+  type: "image" | "video" | "sticker" | "gif";
+  title: string;
+  titleAr: string;
+  url: string;
+  thumbnail?: string;
+  category_id: string;
+  subcategory_id?: string;
+  likes: number;
+  downloads: number;
+}
+
+// Categories API
+export const categoriesApi = {
+  getAll: async (): Promise<Category[]> => {
+    const response = await fetch(`${API_BASE_URL}/categories`);
+    if (!response.ok) throw new Error("Failed to fetch categories");
+    return response.json();
+  },
+
+  getById: async (id: string): Promise<Category> => {
+    const response = await fetch(`${API_BASE_URL}/categories/${id}`);
+    if (!response.ok) throw new Error("Failed to fetch category");
+    return response.json();
+  },
+
+  create: async (category: Omit<Category, "subcategories">): Promise<Category> => {
+    const response = await fetch(`${API_BASE_URL}/categories`, {
+      method: "POST",
+      headers: getAuthHeaders(),
+      body: JSON.stringify(category),
+    });
+    if (!response.ok) await failWith(response, "Failed to create category");
+    return response.json();
+  },
+
+  update: async (id: string, updates: Partial<Category>): Promise<Category> => {
+    const response = await fetch(`${API_BASE_URL}/categories/${id}`, {
+      method: "PUT",
+      headers: getAuthHeaders(),
+      body: JSON.stringify(updates),
+    });
+    if (!response.ok) await failWith(response, "Failed to update category");
+    return response.json();
+  },
+
+  delete: async (id: string): Promise<void> => {
+    const response = await fetch(`${API_BASE_URL}/categories/${id}`, {
+      method: "DELETE",
+      headers: getAuthHeaders(),
+    });
+    if (!response.ok) await failWith(response, "Failed to delete category");
+  },
+};
+
+// Memes API
+export const memesApi = {
+  getAll: async (filters?: {
+    category?: string;
+    subcategory?: string;
+    search?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<Meme[]> => {
+    const params = new URLSearchParams();
+    if (filters?.category) params.append("category", filters.category);
+    if (filters?.subcategory) params.append("subcategory", filters.subcategory);
+    if (filters?.search) params.append("search", filters.search);
+    if (filters?.limit) params.append("limit", filters.limit.toString());
+    if (filters?.offset) params.append("offset", filters.offset.toString());
+
+    const url = `${API_BASE_URL}/memes${params.toString() ? `?${params.toString()}` : ""}`;
+    const response = await fetch(url);
+    if (!response.ok) throw new Error("Failed to fetch memes");
+    return response.json();
+  },
+
+  getById: async (id: string): Promise<Meme> => {
+    const response = await fetch(`${API_BASE_URL}/memes/${id}`);
+    if (!response.ok) throw new Error("Failed to fetch meme");
+    return response.json();
+  },
+
+  create: async (meme: Omit<Meme, "id" | "likes" | "downloads"> & { id?: string; file?: File }): Promise<Meme> => {
+    const formData = new FormData();
+    
+    // If file is provided, add it to FormData
+    if (meme.file) {
+      formData.append("file", meme.file);
+    }
+    
+    // Add other fields
+    formData.append("type", meme.type);
+    formData.append("title", meme.title);
+    formData.append("titleAr", meme.titleAr);
+    if (meme.url && !meme.file) {
+      formData.append("url", meme.url);
+    }
+    if (meme.thumbnail) {
+      formData.append("thumbnail", meme.thumbnail);
+    }
+    formData.append("category_id", meme.category_id);
+    if (meme.subcategory_id) {
+      formData.append("subcategory_id", meme.subcategory_id);
+    }
+    if (meme.id) {
+      formData.append("id", meme.id);
+    }
+
+    const token = getAuthToken();
+    const headers: HeadersInit = {};
+    if (token) {
+      headers["Authorization"] = `Bearer ${token}`;
+    }
+
+    const response = await fetch(`${API_BASE_URL}/memes`, {
+      method: "POST",
+      headers,
+      body: formData,
+    });
+    if (!response.ok) await failWith(response, "Failed to create meme");
+    return response.json();
+  },
+
+  /** Pass `file` to replace the media; the server then sets url, type and thumbnail from it. */
+  update: async (id: string, updates: Partial<Meme> & { file?: File }): Promise<Meme> => {
+    const { file, ...fields } = updates;
+    let response: Response;
+    if (file) {
+      const formData = new FormData();
+      formData.append("file", file);
+      for (const [key, value] of Object.entries(fields)) {
+        if (value !== undefined && value !== null) formData.append(key, String(value));
+      }
+      const token = getAuthToken();
+      response = await fetch(`${API_BASE_URL}/memes/${id}`, {
+        method: "PUT",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: formData,
+      });
+    } else {
+      response = await fetch(`${API_BASE_URL}/memes/${id}`, {
+        method: "PUT",
+        headers: getAuthHeaders(),
+        body: JSON.stringify(fields),
+      });
+    }
+    if (!response.ok) await failWith(response, "Failed to update meme");
+    return response.json();
+  },
+
+  delete: async (id: string): Promise<void> => {
+    const response = await fetch(`${API_BASE_URL}/memes/${id}`, {
+      method: "DELETE",
+      headers: getAuthHeaders(),
+    });
+    if (!response.ok) await failWith(response, "Failed to delete meme");
+  },
+
+  like: async (id: string): Promise<Meme> => {
+    const response = await fetch(`${API_BASE_URL}/memes/${id}/like`, {
+      method: "POST",
+    });
+    if (!response.ok) throw new Error("Failed to like meme");
+    return response.json();
+  },
+
+  download: async (id: string): Promise<Meme> => {
+    const response = await fetch(`${API_BASE_URL}/memes/${id}/download`, {
+      method: "POST",
+    });
+    if (!response.ok) throw new Error("Failed to increment download");
+    return response.json();
+  },
+};
+
+// Subcategories API
+export const subcategoriesApi = {
+  create: async (categoryId: string, subcategory: Omit<Subcategory, "category_id">): Promise<Subcategory> => {
+    const response = await fetch(`${API_BASE_URL}/categories/${categoryId}/subcategories`, {
+      method: "POST",
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ ...subcategory, category_id: categoryId }),
+    });
+    if (!response.ok) await failWith(response, "Failed to create subcategory");
+    return response.json();
+  },
+
+  update: async (id: string, updates: Partial<Pick<Subcategory, "name" | "nameAr">>): Promise<Subcategory> => {
+    const response = await fetch(`${API_BASE_URL}/categories/subcategories/${id}`, {
+      method: "PUT",
+      headers: getAuthHeaders(),
+      body: JSON.stringify(updates),
+    });
+    if (!response.ok) await failWith(response, "Failed to update subcategory");
+    return response.json();
+  },
+
+  delete: async (id: string): Promise<void> => {
+    const response = await fetch(`${API_BASE_URL}/categories/subcategories/${id}`, {
+      method: "DELETE",
+      headers: getAuthHeaders(),
+    });
+    if (!response.ok) await failWith(response, "Failed to delete subcategory");
+  },
+};
+
+// Meme Templates API
+export interface MemeTemplate {
+  id: string;
+  name: string;
+  nameAr: string;
+  image_url: string;
+  category_id: string;
+  subcategory_id?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export const templatesApi = {
+  getAll: async (filters?: {
+    category?: string;
+    subcategory?: string;
+  }): Promise<MemeTemplate[]> => {
+    const params = new URLSearchParams();
+    if (filters?.category) params.append("category", filters.category);
+    if (filters?.subcategory) params.append("subcategory", filters.subcategory);
+
+    const url = `${API_BASE_URL}/templates${params.toString() ? `?${params.toString()}` : ""}`;
+    const response = await fetch(url);
+    if (!response.ok) throw new Error("Failed to fetch templates");
+    return response.json();
+  },
+
+  getById: async (id: string): Promise<MemeTemplate> => {
+    const response = await fetch(`${API_BASE_URL}/templates/${id}`);
+    if (!response.ok) throw new Error("Failed to fetch template");
+    return response.json();
+  },
+
+  create: async (template: Omit<MemeTemplate, "id" | "created_at" | "updated_at"> & { id?: string }): Promise<MemeTemplate> => {
+    const response = await fetch(`${API_BASE_URL}/templates`, {
+      method: "POST",
+      headers: getAuthHeaders(),
+      body: JSON.stringify(template),
+    });
+    if (!response.ok) await failWith(response, "Failed to create template");
+    return response.json();
+  },
+
+  update: async (id: string, updates: Partial<MemeTemplate>): Promise<MemeTemplate> => {
+    const response = await fetch(`${API_BASE_URL}/templates/${id}`, {
+      method: "PUT",
+      headers: getAuthHeaders(),
+      body: JSON.stringify(updates),
+    });
+    if (!response.ok) await failWith(response, "Failed to update template");
+    return response.json();
+  },
+
+  delete: async (id: string): Promise<void> => {
+    const response = await fetch(`${API_BASE_URL}/templates/${id}`, {
+      method: "DELETE",
+      headers: getAuthHeaders(),
+    });
+    if (!response.ok) await failWith(response, "Failed to delete template");
+  },
+};
+
+// Auth API
+export const authApi = {
+  login: async (username: string, password: string): Promise<{ token: string }> => {
+    const response = await fetch(`${API_BASE_URL}/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password }),
+    });
+    if (!response.ok) throw new Error("Invalid credentials");
+    const data = await response.json();
+    setAuthToken(data.token);
+    return data;
+  },
+
+  verify: async (): Promise<boolean> => {
+    const token = getAuthToken();
+    if (!token) return false;
+    
+    const response = await fetch(`${API_BASE_URL}/auth/verify`, {
+      headers: getAuthHeaders(),
+    });
+    if (!response.ok) {
+      removeAuthToken();
+      return false;
+    }
+    const data = await response.json();
+    return data.valid === true;
+  },
+
+  logout: (): void => {
+    removeAuthToken();
+  },
+};
+

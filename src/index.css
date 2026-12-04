@@ -1,0 +1,184 @@
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Rubik:wght@400;500;600;700&family=Cairo:wght@500;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Paper & ink */
+    --background: 42 55% 95%;
+    --foreground: 240 22% 9%;
+    --ink: 240 22% 9%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 240 22% 9%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 240 22% 9%;
+
+    /* Sunny yellow */
+    --primary: 47 100% 58%;
+    --primary-foreground: 240 22% 9%;
+
+    --secondary: 42 45% 89%;
+    --secondary-foreground: 240 22% 9%;
+
+    --muted: 42 35% 90%;
+    --muted-foreground: 240 8% 36%;
+
+    /* Hot pink */
+    --accent: 333 88% 60%;
+    --accent-foreground: 0 0% 100%;
+
+    --mint: 162 64% 46%;
+    --sky: 204 92% 62%;
+    --violet: 258 80% 68%;
+
+    --destructive: 2 78% 54%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 40 18% 80%;
+    --input: 40 18% 78%;
+    --ring: 333 88% 60%;
+
+    --radius: 1rem;
+
+    --sidebar-background: 42 55% 95%;
+    --sidebar-foreground: 240 22% 9%;
+    --sidebar-primary: 47 100% 58%;
+    --sidebar-primary-foreground: 240 22% 9%;
+    --sidebar-accent: 42 45% 89%;
+    --sidebar-accent-foreground: 240 22% 9%;
+    --sidebar-border: 40 18% 80%;
+    --sidebar-ring: 333 88% 60%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+
+  h1, h2, h3 {
+    @apply font-display;
+  }
+
+  ::selection {
+    background: hsl(var(--primary));
+    color: hsl(var(--ink));
+  }
+}
+
+@layer components {
+  .app-backdrop {
+    background-image:
+      radial-gradient(circle at 1px 1px, hsl(var(--ink) / 0.09) 1px, transparent 0);
+    background-size: 22px 22px;
+  }
+
+  /* Neo-brutalist panel: ink outline + hard offset shadow */
+  .brut {
+    @apply rounded-2xl border-2 border-ink bg-card shadow-brut;
+  }
+
+  .brut-sm {
+    @apply rounded-xl border-2 border-ink bg-card shadow-brut-sm;
+  }
+
+  .brut-hover {
+    @apply transition-all duration-200 hover:-translate-y-1 hover:shadow-brut-lg;
+  }
+
+  .highlight-marker {
+    background: linear-gradient(transparent 55%, hsl(var(--primary)) 55%, hsl(var(--primary)) 92%, transparent 92%);
+    padding-inline: 0.15em;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+
+  .chip {
+    @apply inline-flex shrink-0 items-center gap-2 rounded-full border-2 border-ink bg-card px-4 py-2 text-sm font-semibold transition-all duration-150;
+  }
+
+  .chip:hover {
+    @apply -translate-y-0.5 shadow-brut-sm;
+  }
+
+  .chip[data-active="true"] {
+    @apply bg-ink text-background shadow-brut-sm;
+  }
+
+  .field-label {
+    @apply text-sm font-semibold text-foreground;
+  }
+
+  .marquee-track {
+    animation: marquee 28s linear infinite;
+  }
+
+  [dir="rtl"] .marquee-track {
+    animation-name: marquee-rtl;
+  }
+}
+
+@layer utilities {
+  .animate-float {
+    animation: float 6s ease-in-out infinite;
+  }
+
+  .animate-wiggle {
+    animation: wiggle 2.8s ease-in-out infinite;
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+  }
+
+  @keyframes wiggle {
+    0%, 100% { transform: rotate(-3deg); }
+    50% { transform: rotate(3deg); }
+  }
+
+  @keyframes marquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+
+  @keyframes marquee-rtl {
+    from { transform: translateX(0); }
+    to { transform: translateX(50%); }
+  }
+
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--ink) / 0.4) transparent;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background: hsl(var(--ink) / 0.4);
+    border-radius: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .marquee-track,
+    .animate-float,
+    .animate-wiggle {
+      animation: none;
+    }
+  }
+}

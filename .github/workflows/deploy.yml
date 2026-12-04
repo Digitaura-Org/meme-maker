@@ -1,0 +1,82 @@
+# Auto-deploy to Contabo (aaPanel) on push to main/master.
+#
+# Required GitHub secrets:
+#   CONTABO_HOST      Contabo VPS IP or hostname
+#   CONTABO_USER      SSH user (usually root)
+#   CONTABO_SSH_KEY   Private SSH key (full PEM)
+#
+# Optional:
+#   CONTABO_PORT      SSH port (default 22)
+#   CONTABO_APP_PATH  Default: /www/wwwroot/meme-maker  (aaPanel site path)
+#   CONTABO_BRANCH    Branch to deploy (default: triggering branch)
+
+name: Deploy to Contabo (aaPanel)
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+concurrency:
+  group: contabo-aapanel-deploy
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Deploy over SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.CONTABO_HOST }}
+          username: ${{ secrets.CONTABO_USER }}
+          key: ${{ secrets.CONTABO_SSH_KEY }}
+          port: ${{ secrets.CONTABO_PORT || 22 }}
+          script_stop: true
+          command_timeout: 15m
+          script: |
+            set -euo pipefail
+
+            APP_PATH="${{ secrets.CONTABO_APP_PATH }}"
+            if [ -z "$APP_PATH" ]; then
+              APP_PATH="/www/wwwroot/meme-maker"
+            fi
+
+            BRANCH="${{ secrets.CONTABO_BRANCH }}"
+            if [ -z "$BRANCH" ]; then
+              BRANCH="${{ github.ref_name }}"
+            fi
+
+            echo "==> aaPanel deploy → $APP_PATH (branch $BRANCH)"
+
+            if [ ! -d "$APP_PATH/.git" ]; then
+              echo "ERROR: $APP_PATH is not a git repo."
+              echo "On the VPS run: export REPO_URL=... APP_DIR=$APP_PATH && bash deploy/setup-aapanel.sh"
+              exit 1
+            fi
+
+            cd "$APP_PATH"
+
+            git fetch origin "$BRANCH"
+            git checkout "$BRANCH"
+            git reset --hard "origin/$BRANCH"
+
+            chmod +x deploy/deploy.sh deploy/setup-aapanel.sh
+            bash deploy/deploy.sh
+
+            echo "==> Health check"
+            curl -fsS "http://127.0.0.1:3001/api/health" || {
+              echo "API health check failed — check aaPanel PM2 Manager or: pm2 logs meme-maker-api"
+              pm2 logs meme-maker-api --lines 40 --nostream || true
+              exit 1
+            }
+
+            echo "==> Contabo + aaPanel deploy succeeded"
