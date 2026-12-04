@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import path from "path";
 import { fileURLToPath } from "url";
+import dotenv from "dotenv";
 import categoriesRouter from "./routes/categories.js";
 import memesRouter from "./routes/memes.js";
 import templatesRouter from "./routes/templates.js";
@@ -12,8 +13,11 @@ import db from "./db/database.js";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+// Load backend/.env before reading PORT (PM2 cwd is backend/)
+dotenv.config({ path: path.join(__dirname, "../.env") });
+
 const app = express();
-const PORT = process.env.PORT || 3001;
+const PORT = Number(process.env.PORT) || 3017;
 
 // Middleware
 app.use(cors({
@@ -56,20 +60,20 @@ app.use("/api/categories", categoriesRouter);
 app.use("/api/memes", memesRouter);
 app.use("/api/templates", templatesRouter);
 
-// Catch-all for unmatched routes
-app.use("/api/*", (req, res) => {
+// Catch-all for unmatched API routes (Express 4-safe; no "/api/*" glob)
+app.use("/api", (req, res) => {
   console.log(`⚠️  Unmatched API route: ${req.method} ${req.path}`);
-  res.status(404).json({ 
+  res.status(404).json({
     error: "Route not found",
     method: req.method,
-    path: req.path,
+    path: req.originalUrl,
     availableRoutes: [
       "GET /api/health",
       "GET /api/test",
       "GET /api/categories",
       "GET /api/memes",
-      "GET /api/templates"
-    ]
+      "GET /api/templates",
+    ],
   });
 });
 
@@ -129,13 +133,13 @@ async function initializeSampleData() {
   }
 }
 
-// Start server
-app.listen(PORT, async () => {
-  console.log(`🚀 Server running on http://localhost:${PORT}`);
-  console.log(`📡 API endpoints available at http://localhost:${PORT}/api`);
-  console.log(`💚 Health check: http://localhost:${PORT}/api/health`);
-  console.log(`📁 Uploads served at http://localhost:${PORT}/uploads`);
-  
+// Start server (bind all interfaces for aaPanel / reverse proxy)
+app.listen(PORT, "0.0.0.0", async () => {
+  console.log(`🚀 Server running on http://0.0.0.0:${PORT}`);
+  console.log(`📡 API endpoints available at http://127.0.0.1:${PORT}/api`);
+  console.log(`💚 Health check: http://127.0.0.1:${PORT}/api/health`);
+  console.log(`📁 Uploads served at http://127.0.0.1:${PORT}/uploads`);
+
   try {
     await initializeDatabase();
     await initializeSampleData();

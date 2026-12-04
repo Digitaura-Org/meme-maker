@@ -87,13 +87,7 @@ jobs:
               echo "==> Prepending Node bin: $NODE_BIN_DIR ($(node -v))"
             fi
 
+            # deploy.sh builds, restarts PM2, and verifies /api/health
             bash deploy/deploy.sh
-
-            echo "==> Health check"
-            curl -fsS "http://127.0.0.1:3001/api/health" || {
-              echo "API health check failed — check aaPanel PM2 Manager or: pm2 logs meme-maker-api"
-              pm2 logs meme-maker-api --lines 40 --nostream || true
-              exit 1
-            }
 
             echo "==> Contabo + aaPanel deploy succeeded"

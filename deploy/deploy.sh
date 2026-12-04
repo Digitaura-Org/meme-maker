@@ -135,13 +135,45 @@ else
 fi
 
 echo "==> Reloading PM2 with $PM2_BIN"
-$PM2_BIN startOrReload deploy/ecosystem.config.cjs --update-env
+# Delete + start avoids stale broken "online" processes after path/node changes
+$PM2_BIN delete meme-maker-api >/dev/null 2>&1 || true
+$PM2_BIN start deploy/ecosystem.config.cjs --update-env
 $PM2_BIN save
+
+API_PORT="${API_PORT:-3017}"
+echo "==> Waiting for API health on :${API_PORT}"
+HEALTH_OK=0
+for i in 1 2 3 4 5 6 7 8 9 10; do
+  CODE="$(curl -s -o /tmp/meme-health.json -w "%{http_code}" "http://127.0.0.1:${API_PORT}/api/health" || echo "000")"
+  if [[ "$CODE" == "200" ]]; then
+    HEALTH_OK=1
+    echo "==> Health OK (HTTP $CODE): $(cat /tmp/meme-health.json)"
+    break
+  fi
+  echo "    attempt $i: HTTP $CODE — retrying..."
+  sleep 2
+done
+
+if [[ "$HEALTH_OK" -ne 1 ]]; then
+  echo "ERROR: API health check failed after deploy."
+  echo "--- pm2 status ---"
+  $PM2_BIN status || true
+  echo "--- pm2 logs (last 60) ---"
+  $PM2_BIN logs meme-maker-api --lines 60 --nostream || true
+  echo "--- listeners on ${API_PORT} ---"
+  ss -tlnp 2>/dev/null | grep "${API_PORT}" || netstat -tlnp 2>/dev/null | grep "${API_PORT}" || true
+  echo "--- curl verbose ---"
+  curl -v "http://127.0.0.1:${API_PORT}/api/health" || true
+  echo "--- /api/test ---"
+  curl -sS "http://127.0.0.1:${API_PORT}/api/test" || true
+  exit 1
+fi
 
 echo "==> Deploy complete"
 $PM2_BIN status meme-maker-api || true
 echo ""
-echo "aaPanel checklist:"
-echo "  • Website root should point to: $ROOT_DIR/dist"
-echo "  • Reverse proxy /api and /uploads → http://127.0.0.1:3001 (see deploy/aapanel-nginx-snippet.conf)"
-echo "  • SSL: aaPanel → Website → SSL → Let's Encrypt"
+echo "aaPanel checklist (same-folder frontend+backend):"
+echo "  • Website root / running dir → $ROOT_DIR/dist  (NOT the repo root)"
+echo "  • Nginx: /api and /uploads → http://127.0.0.1:${API_PORT}"
+echo "  • Full example: deploy/nginx.conf  |  snippet: deploy/aapanel-nginx-snippet.conf"
+echo "  • Frontend build uses VITE_API_URL=/api (.env.production)"
