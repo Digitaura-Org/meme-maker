@@ -6,9 +6,10 @@
 #   CONTABO_SSH_KEY   Private SSH key (full PEM)
 #
 # Optional:
-#   CONTABO_PORT      SSH port (default 22)
-#   CONTABO_APP_PATH  Default: /www/wwwroot/meme-maker  (aaPanel site path)
-#   CONTABO_BRANCH    Branch to deploy (default: triggering branch)
+#   CONTABO_PORT       SSH port (default 22)
+#   CONTABO_APP_PATH   Default: /www/wwwroot/meme-maker  (aaPanel site path)
+#   CONTABO_BRANCH     Branch to deploy (default: triggering branch)
+#   CONTABO_NODE_BIN   aaPanel Node bin dir, e.g. /www/server/nodejs/v22.23.2/bin
 
 name: Deploy to Contabo (aaPanel)
 
@@ -70,6 +71,22 @@ jobs:
             git reset --hard "origin/$BRANCH"
 
             chmod +x deploy/deploy.sh deploy/setup-aapanel.sh
+
+            # Prefer aaPanel Node over ancient system Node (e.g. /usr/bin/node v10)
+            NODE_BIN_DIR="${{ secrets.CONTABO_NODE_BIN }}"
+            if [ -z "$NODE_BIN_DIR" ]; then
+              for d in /www/server/nodejs/v*/bin; do
+                if [ -x "$d/node" ]; then
+                  NODE_BIN_DIR="$d"
+                fi
+              done
+            fi
+            if [ -n "${NODE_BIN_DIR:-}" ]; then
+              export NODE_BIN_DIR
+              export PATH="${NODE_BIN_DIR}:$PATH"
+              echo "==> Prepending Node bin: $NODE_BIN_DIR ($(node -v))"
+            fi
+
             bash deploy/deploy.sh
 
             echo "==> Health check"

@@ -2,6 +2,9 @@
 # Deploy on Contabo + aaPanel.
 # Builds frontend/backend and reloads the API with PM2.
 # Run from repo root: bash deploy/deploy.sh
+#
+# Optional override if Node is not auto-detected:
+#   export NODE_BIN_DIR=/www/server/nodejs/v22.23.2/bin
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -20,19 +23,74 @@ if [[ ! -f .env.production ]] && [[ -f .env.production.example ]]; then
   cp .env.production.example .env.production
 fi
 
-# Prefer aaPanel Node/PM2 binaries when present
-export PATH="/www/server/nodejs/vhost/node_bin:/usr/bin:$PATH"
-if [[ -d /www/server/nodejs ]]; then
-  # Newest node version folder under aaPanel Node manager
-  LATEST_NODE="$(find /www/server/nodejs -maxdepth 1 -type d -name 'v*' 2>/dev/null | sort -V | tail -n1 || true)"
-  if [[ -n "${LATEST_NODE:-}" && -x "$LATEST_NODE/bin/node" ]]; then
-    export PATH="$LATEST_NODE/bin:$PATH"
+# ---------------------------------------------------------------------------
+# Prefer aaPanel Node (system /usr/bin/node is often ancient, e.g. v10)
+# ---------------------------------------------------------------------------
+pick_nodejs_bin_dir() {
+  local dir=""
+  local best=""
+  local best_major=0
+  local major=0
+  local ver=""
+
+  if [[ -n "${NODE_BIN_DIR:-}" && -x "${NODE_BIN_DIR}/node" ]]; then
+    echo "$NODE_BIN_DIR"
+    return 0
   fi
+
+  # Globs used by aaPanel Node Version Manager
+  for dir in /www/server/nodejs/v*/bin /www/server/nodejs/*/bin; do
+    [[ -x "${dir}/node" ]] || continue
+    ver="$("${dir}/node" -v 2>/dev/null || true)"
+    major="${ver#v}"
+    major="${major%%.*}"
+    [[ "$major" =~ ^[0-9]+$ ]] || continue
+    if (( major > best_major )); then
+      best_major=$major
+      best="$dir"
+    fi
+  done
+
+  if [[ -n "$best" ]]; then
+    echo "$best"
+    return 0
+  fi
+
+  return 1
+}
+
+NODE_DIR=""
+if NODE_DIR="$(pick_nodejs_bin_dir)"; then
+  export PATH="${NODE_DIR}:$PATH"
+  hash -r 2>/dev/null || true
+  echo "==> Using aaPanel/override Node from: $NODE_DIR"
+else
+  echo "==> WARNING: aaPanel Node not found under /www/server/nodejs — using PATH default"
 fi
 
-echo "==> Node: $(command -v node || true) $(node -v 2>/dev/null || echo 'NOT FOUND')"
+NODE_PATH="$(command -v node || true)"
+NODE_VER="$(node -v 2>/dev/null || echo 'NOT FOUND')"
+echo "==> Node: ${NODE_PATH} ${NODE_VER}"
+echo "==> npm:  $(command -v npm || true) $(npm -v 2>/dev/null || echo 'NOT FOUND')"
+
 if ! command -v node >/dev/null 2>&1; then
-  echo "ERROR: Node.js not found. In aaPanel → App Store install Node.js Version Manager, then install Node 20+."
+  echo "ERROR: Node.js not found."
+  echo "In aaPanel → App Store → Node.js Version Manager → install Node 20 or 22."
+  echo "Or: export NODE_BIN_DIR=/www/server/nodejs/v22.23.2/bin"
+  exit 1
+fi
+
+NODE_MAJOR="$(node -p "process.versions.node.split('.')[0]" 2>/dev/null || echo 0)"
+if (( NODE_MAJOR < 18 )); then
+  echo "ERROR: Node ${NODE_VER} is too old (need >= 18). Deploy picked: ${NODE_PATH}"
+  echo "aaPanel usually installs Node under /www/server/nodejs/vXX.Y.Z/bin/"
+  echo "Fix permanently (example for v22.23.2):"
+  echo "  ln -sfn /www/server/nodejs/v22.23.2/bin/node /usr/local/bin/node"
+  echo "  ln -sfn /www/server/nodejs/v22.23.2/bin/npm  /usr/local/bin/npm"
+  echo "  ln -sfn /www/server/nodejs/v22.23.2/bin/npx  /usr/local/bin/npx"
+  echo "Or set secret/env NODE_BIN_DIR and re-run."
+  ls -la /www/server/nodejs 2>/dev/null || true
+  ls -la /www/server/nodejs/*/bin/node 2>/dev/null || true
   exit 1
 fi
 
@@ -67,6 +125,8 @@ if command -v pm2 >/dev/null 2>&1; then
   PM2_BIN="$(command -v pm2)"
 elif [[ -x /www/server/nodejs/vhost/pm2/bin/pm2 ]]; then
   PM2_BIN="/www/server/nodejs/vhost/pm2/bin/pm2"
+elif [[ -x /www/server/nodejs/pm2/bin/pm2 ]]; then
+  PM2_BIN="/www/server/nodejs/pm2/bin/pm2"
 elif command -v npx >/dev/null 2>&1; then
   PM2_BIN="npx pm2"
 else
