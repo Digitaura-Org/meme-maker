@@ -205,6 +205,7 @@ Defined in `src/App.tsx`.
 | `/admin/subcategories` | CRUD subcategories | `SubcategoriesPage.tsx` |
 | `/admin/memes` | CRUD memes + uploads | `MemesPage.tsx` |
 | `/admin/templates` | CRUD DB templates | `TemplatesPage.tsx` |
+| `/admin/visitors` | Visitor log and stats (section 18) | `VisitorsPage.tsx` |
 
 Layout / shell: `src/components/admin/AdminLayout.tsx`.
 
@@ -297,6 +298,7 @@ Layout / shell: `src/components/admin/AdminLayout.tsx`.
 | `routes/categories.ts` | `/api/categories` | Categories + nested subcategories |
 | `routes/memes.ts` | `/api/memes` | Memes CRUD, like, download, multipart upload |
 | `routes/templates.ts` | `/api/templates` | Template CRUD |
+| `routes/activity.ts` | `/api/activity` | Visitor log (section 18) |
 
 Also on the server:
 
@@ -531,6 +533,7 @@ File URLs stored as `/uploads/...` resolve through the API origin (`getFileUrl` 
 | `ADMIN_PASSWORD` | `admin123` | Admin password |
 | `ADMIN_TOKEN` | see above | Bearer secret |
 | `MAX_FILE_SIZE` | `10485760` | Upload limit (bytes) |
+| `VISITOR_LOG_DAYS` | `90` | Visitor log entries older than this are deleted |
 
 Copy from `backend/.env.example`. **Never commit** `backend/.env`.
 
@@ -717,6 +720,32 @@ Express sends the built `index.html` with tags for the requested page, so search
 - Categories without memes are `noindex` and left out of the sitemap until they have one.
 - A new public route needs an entry in both `src/App.tsx` and `backend/src/seo/pages.ts`.
 - The Vite dev server does not add these tags. To check them locally: `npm run build` with `VITE_API_URL=/api`, start the backend, and open `http://localhost:3017`.
+
+---
+
+## 18. Visitor log
+
+Shown at `/admin/visitors`. Each action is one row in the `visitor_events` table, created on startup: time, IP, country, region, city, action, page, detail, referring site, language, browser, system and device type.
+
+| File | Role |
+| --- | --- |
+| `src/lib/activity.ts` | `track(action, detail)` reports an action; also holds the random visitor ID (`localStorage.meme_maker_visitor`) |
+| `src/components/PageViews.tsx` | Reports each public page opened |
+| `backend/src/activity/store.ts` | Saves, lists, summarises and cleans up entries |
+| `backend/src/activity/location.ts` | IP to country and city, using the DB-IP Lite database in `node_modules` |
+
+| Method | Path | Auth |
+| --- | --- | --- |
+| POST | `/activity` | No (120 per minute per IP are kept) |
+| GET | `/activity`, `/activity/visitors` | Yes; query `from`, `action`, `country`, `visitor`, `search`, `limit`, `offset` |
+| GET | `/activity/summary` | Yes; query `from`, `tz` |
+| DELETE | `/activity/visitors/:id` | Yes |
+
+- To record a new action, add it to `PUBLIC_ACTIONS` in `store.ts`, `VisitorAction` in `src/lib/activity.ts`, and `ACTIONS` in `VisitorsPage.tsx`.
+- Locations are estimates. Refresh the data now and then: `npm update @ip-location-db/dbip-city-mmdb` in `backend/`, then commit the lock file. Its licence requires the DB-IP link on the Visitors page.
+- Nginx must send `X-Forwarded-For` for `/api/` (it does in `deploy/nginx.conf`); otherwise every visitor shows as `127.0.0.1`.
+- Known bots are skipped. Admin pages are not logged, but admin sign-ins and failed attempts are.
+- IP addresses are personal data. The home page FAQ tells visitors what is recorded; update it if that changes.
 
 ---
 

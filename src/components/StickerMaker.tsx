@@ -20,6 +20,7 @@ import {
   Video,
 } from "lucide-react";
 import { toast } from "sonner";
+import { track } from "@/lib/activity";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -244,6 +245,7 @@ const StickerMaker = () => {
     next.onload = () => {
       setImage(next);
       setImageName(file.name);
+      track("open_photo"); // only that it happened: the photo and its name stay private
       setZoom(1);
       setPan({ x: 0, y: 0 });
       setGalleryFile(null);
@@ -326,6 +328,7 @@ const StickerMaker = () => {
   };
 
   const openAsRealSticker = async (saved: SavedFile) => {
+    track("create_sticker", "PNG");
     saveFile(saved);
     openWhatsAppWeb();
     setDesktopReady(true);
@@ -336,11 +339,13 @@ const StickerMaker = () => {
     if (onPhone && canShareFiles) {
       const result = await shareFile(saved, t("sticker.shareTitle"), t("sticker.shareText"));
       if (result === "shared") {
+        track("create_sticker", "PNG");
         toast.message(t("sticker.toastPhotoNotSticker"));
       }
       return;
     }
 
+    track("create_sticker", "PNG");
     let copied = false;
     if (canCopyImage) {
       try {
@@ -369,6 +374,7 @@ const StickerMaker = () => {
         const result = await shareFile(saved, t("sticker.shareTitle"), t("sticker.shareText"));
         setDesktopReady(true);
         if (result === "shared") {
+          track("create_sticker", "PNG");
           toast.success(t("sticker.toastSavePhotos"), { duration: 10000 });
         } else if (result === "saved") {
           await openAsRealSticker(saved);
@@ -413,6 +419,7 @@ const StickerMaker = () => {
       };
       setWebpFile(saved);
       saveFile(saved);
+      track("create_sticker", "WebP");
       if (result.format === "webp" && result.withinLimit) {
         toast.success(t("sticker.webpReady", { size: saved.label }));
       } else if (result.format === "webp") {
@@ -468,6 +475,7 @@ const StickerMaker = () => {
       };
       setClipFile(saved);
       saveFile(saved);
+      track("create_sticker", "Video");
       toast.success(t("sticker.videoNote"));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t("sticker.videoFailed"));

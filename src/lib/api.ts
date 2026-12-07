@@ -1,4 +1,6 @@
-const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3017/api";
+import type { VisitorAction } from "./activity";
+
+export const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3017/api";
 const FILE_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, "");
 
 /** Turn a stored path (`/uploads/...`) or absolute URL into a loadable file URL. */
@@ -333,13 +335,86 @@ export const templatesApi = {
   },
 };
 
+// Visitor activity API (admin only; visitors report through lib/activity.ts)
+export type ActivityAction = VisitorAction | "admin_login" | "admin_login_failed";
+
+export interface ActivityEvent {
+  id: number;
+  visitorId: string;
+  ip: string;
+  country: string | null;
+  region: string | null;
+  city: string | null;
+  action: ActivityAction;
+  path: string;
+  detail: string | null;
+  referrer: string | null;
+  lang: string | null;
+  browser: string | null;
+  os: string | null;
+  device: "desktop" | "mobile" | "tablet" | null;
+  /** Milliseconds since 1970 */
+  time: number;
+}
+
+/** A visitor's latest action, plus totals for the chosen filters. */
+export interface ActivityVisitor extends ActivityEvent {
+  events: number;
+  firstSeen: number;
+}
+
+export interface ActivitySummary {
+  online: number;
+  visitors: number;
+  views: number;
+  events: number;
+  /** `day` counts days since 1970 in the admin's time zone */
+  days: { day: number; visitors: number }[];
+  countries: { country: string; visitors: number }[];
+  pages: { path: string; views: number }[];
+}
+
+export interface ActivityFilters {
+  from?: number;
+  action?: string;
+  country?: string;
+  visitor?: string;
+  search?: string;
+  limit?: number;
+  offset?: number;
+}
+
+async function getActivity<T>(path: string, query: object): Promise<T> {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined) params.set(key, String(value));
+  }
+  const response = await fetch(`${API_BASE_URL}/activity${path}?${params}`, { headers: getAuthHeaders() });
+  if (!response.ok) await failWith(response, "Failed to load visitor activity");
+  return response.json();
+}
+
+export const activityApi = {
+  events: (filters: ActivityFilters) => getActivity<{ items: ActivityEvent[]; total: number }>("", filters),
+  visitors: (filters: ActivityFilters) => getActivity<{ items: ActivityVisitor[]; total: number }>("/visitors", filters),
+  summary: (from: number, tz: number) => getActivity<ActivitySummary>("/summary", { from, tz }),
+
+  deleteVisitor: async (id: string): Promise<void> => {
+    const response = await fetch(`${API_BASE_URL}/activity/visitors/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      headers: getAuthHeaders(),
+    });
+    if (!response.ok) await failWith(response, "Failed to delete visitor");
+  },
+};
+
 // Auth API
 export const authApi = {
-  login: async (username: string, password: string): Promise<{ token: string }> => {
+  login: async (username: string, password: string, visitorId: string): Promise<{ token: string }> => {
     const response = await fetch(`${API_BASE_URL}/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify({ username, password, visitorId }),
     });
     if (!response.ok) throw new Error("Invalid credentials");
     const data = await response.json();

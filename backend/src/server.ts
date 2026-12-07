@@ -7,6 +7,8 @@ import categoriesRouter from "./routes/categories.js";
 import memesRouter from "./routes/memes.js";
 import templatesRouter from "./routes/templates.js";
 import authRouter from "./routes/auth.js";
+import activityRouter from "./routes/activity.js";
+import { startActivityCleanup } from "./activity/store.js";
 import seoRouter from "./seo/index.js";
 import { initializeDatabase } from "./db/mysql.js";
 import db from "./db/database.js";
@@ -19,6 +21,10 @@ dotenv.config({ path: path.join(__dirname, "../.env") });
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3017;
+
+// Nginx on this machine passes the visitor's real address in X-Forwarded-For.
+// Only trusting local proxies means visitors can't fake it.
+app.set("trust proxy", "loopback");
 
 // Middleware
 app.use(cors({
@@ -68,6 +74,7 @@ app.use("/api/auth", authRouter);
 app.use("/api/categories", categoriesRouter);
 app.use("/api/memes", memesRouter);
 app.use("/api/templates", templatesRouter);
+app.use("/api/activity", activityRouter); // POST is public, the rest needs the admin token
 
 // Catch-all for unmatched API routes (Express 4-safe; no "/api/*" glob)
 app.use("/api", (req, res) => {
@@ -152,6 +159,7 @@ app.listen(PORT, "0.0.0.0", async () => {
   try {
     await initializeDatabase();
     await initializeSampleData();
+    startActivityCleanup();
   } catch (error) {
     console.error("❌ Failed to initialize database:", error);
   }

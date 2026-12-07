@@ -97,6 +97,29 @@ export async function initializeDatabase() {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
 
+    // What visitors do on the site, shown in the admin dashboard (see src/activity/)
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS visitor_events (
+        id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        visitor_id VARCHAR(64) NOT NULL,
+        ip VARCHAR(45) NOT NULL,
+        country CHAR(2),
+        region VARCHAR(120),
+        city VARCHAR(120),
+        action VARCHAR(30) NOT NULL,
+        path VARCHAR(300) NOT NULL,
+        detail VARCHAR(200),
+        referrer VARCHAR(200),
+        lang VARCHAR(5),
+        browser VARCHAR(30),
+        os VARCHAR(30),
+        device VARCHAR(10),
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_created (created_at),
+        INDEX idx_visitor (visitor_id, id)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `);
+
     console.log("✅ Database initialized successfully");
   } catch (error) {
     console.error("❌ Database initialization error:", error);

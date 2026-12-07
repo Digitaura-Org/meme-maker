@@ -4,6 +4,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import PageViews from "./components/PageViews";
 import ScrollManager from "./components/ScrollManager";
 import Index from "./pages/Index";
 import MemePage from "./pages/MemePage";
@@ -25,6 +26,7 @@ const App = () => (
           <Toaster />
           <Sonner />
           <ScrollManager />
+          <PageViews />
           <Suspense fallback={<div className="min-h-screen bg-background app-backdrop" />}>
             <Routes>
               <Route path="/" element={<Index />} />

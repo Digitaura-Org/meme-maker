@@ -9,6 +9,7 @@ const Faq = () => {
     { question: t("faq.stickerQ"), answer: t("faq.stickerA") },
     { question: t("faq.watermarkQ"), answer: t("faq.watermarkA") },
     { question: t("faq.privacyQ"), answer: t("faq.privacyA") },
+    { question: t("faq.dataQ"), answer: t("faq.dataA") },
   ];
 
   return (

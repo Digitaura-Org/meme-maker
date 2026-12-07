@@ -24,6 +24,7 @@ import {
   Layers,
 } from "lucide-react";
 import { toast } from "sonner";
+import { track } from "@/lib/activity";
 import { useI18n } from "@/i18n/I18nProvider";
 import { captionPresets, dictionaries, type TranslationKey } from "@/i18n/translations";
 import { cn } from "@/lib/utils";
@@ -311,6 +312,7 @@ export default function MemeEditor() {
     img.onload = () => {
       setLoadedImage(img);
       setCustomImageName(file.name);
+      track("open_photo"); // only that it happened: the photo and its name stay private
       setSelectedTemplate(null);
       toast.success(t("editor.imageLoaded"));
     };
@@ -342,6 +344,7 @@ export default function MemeEditor() {
     }
     setCustomImageName(null);
     setSelectedTemplate(template);
+    track("use_template", template.name);
   };
 
   const handleAddText = () => {
@@ -417,6 +420,7 @@ export default function MemeEditor() {
       link.href = url;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
+      track("create_meme", selectedTemplate?.name);
       toast.success(t("editor.downloaded"));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t("editor.downloadFailed"));
@@ -431,10 +435,12 @@ export default function MemeEditor() {
       const file = new File([blob], "meme.png", { type: "image/png" });
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], title: t("editor.shareTitle") });
+        track("create_meme", selectedTemplate?.name);
         return;
       }
       if (navigator.clipboard?.write && typeof ClipboardItem !== "undefined") {
         await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+        track("create_meme", selectedTemplate?.name);
         toast.success(t("editor.copied"));
         return;
       }

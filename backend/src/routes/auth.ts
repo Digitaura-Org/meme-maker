@@ -1,7 +1,17 @@
 import express from "express";
 import { loginCredentials, ADMIN_TOKEN } from "../middleware/auth.js";
+import { recordActivity } from "../activity/store.js";
 
 const router = express.Router();
+
+/** Sign-ins show up in the visitor log. What was typed is never stored. */
+function logSignIn(req: express.Request, action: "admin_login" | "admin_login_failed") {
+  const id = req.body.visitorId;
+  const visitorId = typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id) ? id : undefined;
+  recordActivity(req, { action, visitorId, path: "/admin" }).catch((error) =>
+    console.error("Failed to record sign-in:", error),
+  );
+}
 
 // Login endpoint
 router.post("/login", (req, res) => {
@@ -13,12 +23,14 @@ router.post("/login", (req, res) => {
     }
 
     if (username === loginCredentials.username && password === loginCredentials.password) {
+      logSignIn(req, "admin_login");
       res.json({
         success: true,
         token: ADMIN_TOKEN,
         message: "Login successful",
       });
     } else {
+      logSignIn(req, "admin_login_failed");
       res.status(401).json({ error: "Invalid credentials" });
     }
   } catch (error) {

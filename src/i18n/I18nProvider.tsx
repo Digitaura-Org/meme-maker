@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { DirectionProvider } from "@radix-ui/react-direction";
+import { track } from "@/lib/activity";
 import { LANGUAGES, dictionaries, type Lang, type TranslationKey } from "./translations";
 
 const STORAGE_KEY = "meme_maker_lang";
@@ -52,6 +53,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const setLang = useCallback((next: Lang) => {
     window.localStorage.setItem(STORAGE_KEY, next);
     setLangState(next);
+    if (!window.location.pathname.startsWith("/admin")) track("language", next, { lang: next });
     // Otherwise a reload of a ?lang= link would undo the visitor's choice.
     if (params.has("lang")) {
       const updated = new URLSearchParams(params);

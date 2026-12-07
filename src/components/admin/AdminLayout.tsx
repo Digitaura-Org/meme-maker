@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   ExternalLink,
   FolderTree,
@@ -10,6 +11,7 @@ import {
   Menu,
   RefreshCw,
   Tags,
+  Users,
   type LucideIcon,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -27,6 +29,7 @@ const NAV: { to: string; label: TranslationKey; icon: LucideIcon; end?: boolean;
   { to: "/admin/subcategories", label: "admin.tabSubcategories", icon: FolderTree, count: "subcategories" },
   { to: "/admin/memes", label: "admin.tabMemes", icon: Image, count: "memes" },
   { to: "/admin/templates", label: "admin.tabTemplates", icon: LayoutGrid, count: "templates" },
+  { to: "/admin/visitors", label: "visit.title", icon: Users },
 ];
 
 const SidebarContent = ({ onNavigate, onLogout }: { onNavigate?: () => void; onLogout: () => void }) => {
@@ -91,6 +94,7 @@ const AdminLayout = ({ children, onLogout }: { children: ReactNode; onLogout: ()
   const { t, dir } = useI18n();
   const { reload, loading, error } = useAdminData();
   const location = useLocation();
+  const queryClient = useQueryClient();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -98,7 +102,7 @@ const AdminLayout = ({ children, onLogout }: { children: ReactNode; onLogout: ()
 
   const refresh = async () => {
     setRefreshing(true);
-    await reload();
+    await Promise.all([reload(), queryClient.invalidateQueries({ queryKey: ["activity"] })]);
     setRefreshing(false);
   };
 

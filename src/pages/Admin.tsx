@@ -7,6 +7,7 @@ import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { getVisitorId } from "@/lib/activity";
 import { authApi } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nProvider";
 import { useSeo } from "@/lib/seo";
@@ -17,6 +18,7 @@ import CategoriesPage from "@/components/admin/CategoriesPage";
 import SubcategoriesPage from "@/components/admin/SubcategoriesPage";
 import MemesPage from "@/components/admin/MemesPage";
 import TemplatesPage from "@/components/admin/TemplatesPage";
+import VisitorsPage from "@/components/admin/VisitorsPage";
 
 const LoginScreen = ({ onLogin }: { onLogin: () => void }) => {
   const { t } = useI18n();
@@ -27,7 +29,7 @@ const LoginScreen = ({ onLogin }: { onLogin: () => void }) => {
     e.preventDefault();
     setBusy(true);
     try {
-      await authApi.login(form.username, form.password);
+      await authApi.login(form.username, form.password, getVisitorId());
       toast.success(t("admin.loggedIn"));
       onLogin();
     } catch {
@@ -128,6 +130,7 @@ const Admin = () => {
           <Route path="subcategories" element={<SubcategoriesPage />} />
           <Route path="memes" element={<MemesPage />} />
           <Route path="templates" element={<TemplatesPage />} />
+          <Route path="visitors" element={<VisitorsPage />} />
           <Route path="*" element={<Navigate to="/admin" replace />} />
         </Routes>
       </AdminLayout>

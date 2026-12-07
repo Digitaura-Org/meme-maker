@@ -9,6 +9,7 @@ import Faq from "@/components/Faq";
 import Footer from "@/components/Footer";
 import { useCategories } from "@/hooks/use-categories";
 import { useI18n } from "@/i18n/I18nProvider";
+import { track } from "@/lib/activity";
 import { categoryPath, seoText, useSeo } from "@/lib/seo";
 import NotFound from "./NotFound";
 
@@ -32,6 +33,14 @@ const Index = () => {
     const q = params.get("q");
     if (q !== null) setSearchQuery(q);
   }, [params]);
+
+  // Report a search once the visitor stops typing
+  useEffect(() => {
+    const query = searchQuery.trim();
+    if (query.length < 2) return;
+    const timer = setTimeout(() => track("search", query), 1500);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
   useSeo(
     !categoryId

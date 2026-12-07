@@ -5,7 +5,7 @@ import { useAdminData } from "./AdminData";
 import { MemeThumb, PageHeader } from "./shared";
 import type { Meme } from "@/lib/api";
 
-const StatCard = ({
+export const StatCard = ({
   label,
   value,
   icon: Icon,

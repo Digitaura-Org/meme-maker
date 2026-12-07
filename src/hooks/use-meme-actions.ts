@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Copy, Download, MessageCircle, Share2 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { useI18n } from "@/i18n/I18nProvider";
+import { track } from "@/lib/activity";
 import { getFileUrl, memesApi, type Meme } from "@/lib/api";
 import { memePath, pageUrl } from "@/lib/seo";
 
@@ -18,6 +19,7 @@ export function useMemeActions(meme: Meme) {
   const shareUrl = pageUrl(memePath(meme.id), lang);
 
   const download = async () => {
+    track("download", meme.id);
     try {
       const updatedMeme = await memesApi.download(meme.id);
       setDownloads(updatedMeme.downloads);
@@ -42,6 +44,7 @@ export function useMemeActions(meme: Meme) {
   };
 
   const copyLink = () => {
+    track("copy_link", meme.id);
     navigator.clipboard.writeText(shareUrl);
     toast({ title: `${t("card.linkCopied")} 📋`, description: t("card.linkCopiedText") });
   };
@@ -50,6 +53,7 @@ export function useMemeActions(meme: Meme) {
     if (navigator.share) {
       try {
         await navigator.share({ title, text: title, url: shareUrl });
+        track("share", meme.id);
         return;
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") return;
@@ -59,6 +63,7 @@ export function useMemeActions(meme: Meme) {
   };
 
   const shareWhatsApp = () => {
+    track("whatsapp", meme.id);
     window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(`${title} — ${shareUrl}`)}`, "_blank");
   };
 
@@ -72,6 +77,7 @@ export function useMemeActions(meme: Meme) {
       const updatedMeme = await memesApi.like(meme.id);
       setLikes(updatedMeme.likes);
       setLiked(true);
+      track("like", meme.id);
     } catch (error) {
       console.error("Like error:", error);
     }
