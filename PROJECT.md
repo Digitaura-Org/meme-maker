@@ -1,5 +1,7 @@
 # Meme Maker
 
+> Full reference (modules, API, DB, deploy): see **[DOCUMENTATION.md](./DOCUMENTATION.md)**.
+
 A worldwide meme site. Visitors browse memes by category, download or share them, and caption classic templates in the browser. An admin can sign in and manage categories, memes, and templates.
 
 The public site does not require an account. Only the admin dashboard does.
@@ -11,6 +13,8 @@ The interface is available in English, Arabic (right-to-left), Spanish, and Fren
 | Page | URL | Who can use it |
 | --- | --- | --- |
 | Browse | `/` | Anyone |
+| Category | `/memes/<category>` or `/memes/<category>/<subcategory>` | Anyone |
+| One meme | `/meme/<id>` | Anyone |
 | Meme generator | `/generator` | Anyone. Runs in the browser. No login. |
 | Admin | `/admin` | Admin login required |
 

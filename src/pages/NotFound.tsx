@@ -4,10 +4,12 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/i18n/I18nProvider";
+import { useSeo } from "@/lib/seo";
 
 const NotFound = () => {
   const location = useLocation();
   const { t } = useI18n();
+  useSeo({ page: "notFound" });
 
   useEffect(() => {
     console.error("404 Error: User attempted to access non-existent route:", location.pathname);

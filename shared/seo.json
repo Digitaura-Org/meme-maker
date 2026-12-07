@@ -1,0 +1,134 @@
+{
+  "en": {
+    "brand": "Meme Maker",
+    "locale": "en_US",
+    "dir": "ltr",
+    "home": {
+      "title": "Meme Maker – Free Memes, Meme Generator & Stickers",
+      "description": "Browse and download funny memes, add captions with the free meme generator, or turn a photo into a WhatsApp sticker. No account needed."
+    },
+    "generator": {
+      "title": "Free Meme Generator – Add Text to Any Image | Meme Maker",
+      "description": "Upload a photo or pick a classic meme template, add your captions, and download it. Free, with no watermark and no sign-up."
+    },
+    "stickers": {
+      "title": "WhatsApp Sticker Maker – Free & Online | Meme Maker",
+      "description": "Turn any photo into a WhatsApp sticker in your browser. Crop it, remove a light background, add an outline and text, then save it."
+    },
+    "category": {
+      "title": "{name} – Memes to Download & Share | Meme Maker",
+      "description": "The latest {name} memes. Download them free, send them on WhatsApp, or make your own version in the meme generator."
+    },
+    "meme": {
+      "title": "{title} – Free Meme Download | Meme Maker",
+      "description": "“{title}” from {name}. Download it free, share it on WhatsApp, or make your own meme. No account needed."
+    },
+    "notFound": {
+      "title": "Page not found | Meme Maker",
+      "description": "This page does not exist. Browse the latest memes instead."
+    },
+    "admin": {
+      "title": "Admin | Meme Maker",
+      "description": "Meme Maker administration."
+    }
+  },
+  "ar": {
+    "brand": "صانع الميمز",
+    "locale": "ar_AR",
+    "dir": "rtl",
+    "home": {
+      "title": "صانع الميمز – ميمز مضحكة وصانع ستيكرات واتساب مجانًا",
+      "description": "تصفّح ونزّل ميمز وكوميكس مضحكة، واكتب على الصور بمولّد الميمز المجاني، أو حوّل صورتك إلى ستيكر واتساب. بدون تسجيل."
+    },
+    "generator": {
+      "title": "مولّد ميمز مجاني – الكتابة على الصور أونلاين | صانع الميمز",
+      "description": "ارفع صورة أو اختر قالب ميم كلاسيكي، واكتب تعليقك ونزّل الميم. مجاني، بدون علامة مائية وبدون تسجيل."
+    },
+    "stickers": {
+      "title": "صانع ستيكرات واتساب أونلاين مجانًا | صانع الميمز",
+      "description": "حوّل أي صورة إلى ستيكر واتساب من المتصفح. قصّ الصورة، أزل الخلفية الفاتحة، أضف إطارًا ونصًا، ثم احفظها."
+    },
+    "category": {
+      "title": "{name} – ميمز للتنزيل والمشاركة | صانع الميمز",
+      "description": "أحدث ميمز {name}. نزّلها مجانًا، أرسلها على واتساب، أو اصنع نسختك بمولّد الميمز."
+    },
+    "meme": {
+      "title": "{title} – تنزيل ميم مجانًا | صانع الميمز",
+      "description": "«{title}» من {name}. نزّله مجانًا، شاركه على واتساب، أو اصنع الميم الخاص بك. بدون تسجيل."
+    },
+    "notFound": {
+      "title": "الصفحة غير موجودة | صانع الميمز",
+      "description": "هذه الصفحة غير موجودة. تصفّح أحدث الميمز بدلًا منها."
+    },
+    "admin": {
+      "title": "الإدارة | صانع الميمز",
+      "description": "إدارة صانع الميمز."
+    }
+  },
+  "es": {
+    "brand": "Meme Maker",
+    "locale": "es_ES",
+    "dir": "ltr",
+    "home": {
+      "title": "Meme Maker – Memes, generador de memes y stickers gratis",
+      "description": "Explora y descarga memes graciosos, ponles texto con el generador gratuito o convierte una foto en sticker de WhatsApp. Sin registrarte."
+    },
+    "generator": {
+      "title": "Generador de memes gratis – Pon texto a imágenes | Meme Maker",
+      "description": "Sube una foto o elige una plantilla clásica, añade tu texto y descarga el meme. Gratis, sin marca de agua y sin registro."
+    },
+    "stickers": {
+      "title": "Creador de stickers para WhatsApp gratis | Meme Maker",
+      "description": "Convierte cualquier foto en un sticker de WhatsApp desde el navegador. Recorta, quita el fondo claro, añade contorno y texto, y guárdalo."
+    },
+    "category": {
+      "title": "{name} – Memes para descargar y compartir | Meme Maker",
+      "description": "Los últimos memes de {name}. Descárgalos gratis, envíalos por WhatsApp o crea tu propia versión con el generador."
+    },
+    "meme": {
+      "title": "{title} – Descargar meme gratis | Meme Maker",
+      "description": "«{title}», de {name}. Descárgalo gratis, compártelo por WhatsApp o crea tu propio meme. Sin registrarte."
+    },
+    "notFound": {
+      "title": "Página no encontrada | Meme Maker",
+      "description": "Esta página no existe. Explora los últimos memes."
+    },
+    "admin": {
+      "title": "Administración | Meme Maker",
+      "description": "Administración de Meme Maker."
+    }
+  },
+  "fr": {
+    "brand": "Meme Maker",
+    "locale": "fr_FR",
+    "dir": "ltr",
+    "home": {
+      "title": "Meme Maker – Mèmes, générateur de mèmes et stickers gratuits",
+      "description": "Parcourez et téléchargez des mèmes drôles, ajoutez du texte avec le générateur gratuit ou créez un sticker WhatsApp. Sans inscription."
+    },
+    "generator": {
+      "title": "Générateur de mèmes gratuit – Texte sur image | Meme Maker",
+      "description": "Importez une photo ou choisissez un modèle culte, ajoutez votre texte et téléchargez le mème. Gratuit, sans filigrane ni inscription."
+    },
+    "stickers": {
+      "title": "Créateur de stickers WhatsApp gratuit | Meme Maker",
+      "description": "Transformez une photo en sticker WhatsApp dans le navigateur. Recadrez, retirez le fond clair, ajoutez un contour et du texte, puis enregistrez."
+    },
+    "category": {
+      "title": "{name} – Mèmes à télécharger et partager | Meme Maker",
+      "description": "Les derniers mèmes {name}. Téléchargez-les gratuitement, envoyez-les sur WhatsApp ou créez votre version avec le générateur."
+    },
+    "meme": {
+      "title": "{title} – Télécharger le mème gratuitement | Meme Maker",
+      "description": "« {title} », de {name}. Téléchargez-le gratuitement, partagez-le sur WhatsApp ou créez votre propre mème. Sans inscription."
+    },
+    "notFound": {
+      "title": "Page introuvable | Meme Maker",
+      "description": "Cette page n'existe pas. Découvrez les derniers mèmes."
+    },
+    "admin": {
+      "title": "Administration | Meme Maker",
+      "description": "Administration de Meme Maker."
+    }
+  }
+}

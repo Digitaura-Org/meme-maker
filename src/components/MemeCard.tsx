@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { Download, Share2, Copy, Play, MessageCircle, Heart } from "lucide-react";
-import { toast } from "@/hooks/use-toast";
-import { memesApi, type Meme, getFileUrl } from "@/lib/api";
+import { Link } from "react-router-dom";
+import { Download, Play, Heart } from "lucide-react";
+import { useMemeActions } from "@/hooks/use-meme-actions";
+import { type Meme, getFileUrl } from "@/lib/api";
+import { memePath } from "@/lib/seo";
 import { useI18n } from "@/i18n/I18nProvider";
 import { cn } from "@/lib/utils";
 
@@ -16,82 +18,10 @@ const TYPE_BADGE = {
 } as const;
 
 const MemeCard = ({ meme }: MemeCardProps) => {
-  const { t, localized, formatNumber } = useI18n();
-  const [liked, setLiked] = useState(false);
+  const { t, formatNumber } = useI18n();
+  const { title, fileUrl, liked, likes, downloads, toggleLike, actions } = useMemeActions(meme);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [currentLikes, setCurrentLikes] = useState(meme.likes);
-  const [currentDownloads, setCurrentDownloads] = useState(meme.downloads);
-
-  const title = localized(meme.title, meme.titleAr);
-  const fileUrl = getFileUrl(meme.url);
   const badge = meme.type in TYPE_BADGE ? TYPE_BADGE[meme.type as keyof typeof TYPE_BADGE] : null;
-
-  const handleDownload = async () => {
-    try {
-      const updatedMeme = await memesApi.download(meme.id);
-      setCurrentDownloads(updatedMeme.downloads);
-
-      const response = await fetch(fileUrl);
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      const ext = meme.type === "video" ? "mp4" : meme.type === "gif" ? "gif" : "png";
-      a.download = `${meme.title}.${ext}`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      window.URL.revokeObjectURL(url);
-
-      toast({ title: `${t("card.downloaded")} ✅`, description: t("card.downloadedText") });
-    } catch (error) {
-      console.error("Download error:", error);
-      toast({ title: t("card.downloadStarted"), description: t("card.downloadStartedText") });
-    }
-  };
-
-  const copyToClipboard = () => {
-    navigator.clipboard.writeText(fileUrl);
-    toast({ title: `${t("card.linkCopied")} 📋`, description: t("card.linkCopiedText") });
-  };
-
-  const handleShare = async () => {
-    if (navigator.share) {
-      try {
-        await navigator.share({ title, text: title, url: fileUrl });
-        return;
-      } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") return;
-      }
-    }
-    copyToClipboard();
-  };
-
-  const handleWhatsApp = () => {
-    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(`${title} — ${fileUrl}`)}`, "_blank");
-  };
-
-  const toggleLike = async () => {
-    if (liked) {
-      setLiked(false);
-      setCurrentLikes((n) => n - 1);
-      return;
-    }
-    try {
-      const updatedMeme = await memesApi.like(meme.id);
-      setCurrentLikes(updatedMeme.likes);
-      setLiked(true);
-    } catch (error) {
-      console.error("Like error:", error);
-    }
-  };
-
-  const actions = [
-    { icon: Download, label: t("card.download"), onClick: handleDownload },
-    { icon: Share2, label: t("card.share"), onClick: handleShare },
-    { icon: Copy, label: t("card.copyLink"), onClick: copyToClipboard },
-    { icon: MessageCircle, label: t("card.whatsapp"), onClick: handleWhatsApp },
-  ];
 
   return (
     <article className="group overflow-hidden rounded-2xl border-2 border-ink bg-card shadow-brut transition-all duration-200 hover:-translate-y-1 hover:shadow-brut-lg">
@@ -99,12 +29,14 @@ const MemeCard = ({ meme }: MemeCardProps) => {
         {meme.type === "video" && isPlaying ? (
           <video src={fileUrl} className="block w-full" controls autoPlay onEnded={() => setIsPlaying(false)} />
         ) : (
-          <img
-            src={getFileUrl(meme.type === "video" ? meme.thumbnail || meme.url : meme.url)}
-            alt={title}
-            loading="lazy"
-            className={cn("block min-h-[140px] w-full object-cover", meme.type === "sticker" && "object-contain p-4")}
-          />
+          <Link to={memePath(meme.id)} tabIndex={-1}>
+            <img
+              src={getFileUrl(meme.type === "video" ? meme.thumbnail || meme.url : meme.url)}
+              alt={title}
+              loading="lazy"
+              className={cn("block min-h-[140px] w-full object-cover", meme.type === "sticker" && "object-contain p-4")}
+            />
+          </Link>
         )}
 
         {meme.type === "video" && !isPlaying && (
@@ -149,9 +81,13 @@ const MemeCard = ({ meme }: MemeCardProps) => {
 
       <div className="flex items-start justify-between gap-2 p-3">
         <div className="min-w-0">
-          <h3 className="truncate text-sm font-bold">{title}</h3>
+          <h3 className="truncate text-sm font-bold">
+            <Link to={memePath(meme.id)} className="hover:underline">
+              {title}
+            </Link>
+          </h3>
           <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-            <Download className="h-3 w-3" /> {formatNumber(currentDownloads)}
+            <Download className="h-3 w-3" /> {formatNumber(downloads)}
           </p>
         </div>
         <button
@@ -164,7 +100,7 @@ const MemeCard = ({ meme }: MemeCardProps) => {
           )}
         >
           <Heart className={cn("h-3.5 w-3.5", liked && "fill-current")} />
-          {formatNumber(currentLikes)}
+          {formatNumber(likes)}
         </button>
       </div>
     </article>

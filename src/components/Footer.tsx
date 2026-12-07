@@ -2,10 +2,13 @@ import { Heart } from "lucide-react";
 import { Link } from "react-router-dom";
 import Logo from "@/components/Logo";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
+import { useCategories } from "@/hooks/use-categories";
 import { useI18n } from "@/i18n/I18nProvider";
+import { categoryPath } from "@/lib/seo";
 
 const Footer = () => {
-  const { t } = useI18n();
+  const { t, localized } = useI18n();
+  const { data: categories = [] } = useCategories();
   const linkClass = "font-medium text-background/70 transition-colors hover:text-primary";
 
   return (
@@ -25,7 +28,7 @@ const Footer = () => {
           <div>
             <h3 className="mb-4 text-sm font-extrabold uppercase tracking-widest text-primary">{t("footer.explore")}</h3>
             <ul className="space-y-2.5 text-sm">
-              <li><a href="/#feed" className={linkClass}>{t("footer.trending")}</a></li>
+              <li><Link to="/#feed" className={linkClass}>{t("footer.trending")}</Link></li>
               <li><Link to="/generator" className={linkClass}>{t("footer.generator")}</Link></li>
               <li><Link to="/stickers" className={linkClass}>{t("footer.stickerMaker")}</Link></li>
               <li><Link to="/admin" className={linkClass}>{t("footer.uploadMeme")}</Link></li>
@@ -33,12 +36,13 @@ const Footer = () => {
           </div>
 
           <div>
-            <h3 className="mb-4 text-sm font-extrabold uppercase tracking-widest text-primary">{t("footer.popular")}</h3>
+            <h3 className="mb-4 text-sm font-extrabold uppercase tracking-widest text-primary">{t("admin.tabCategories")}</h3>
             <ul className="space-y-2.5 text-sm">
-              <li><Link to="/generator" className={linkClass}>{t("footer.classic")}</Link></li>
-              <li><a href="/#feed" className={linkClass}>{t("footer.reactions")}</a></li>
-              <li><Link to="/stickers" className={linkClass}>{t("footer.stickers")}</Link></li>
-              <li><a href="/#feed" className={linkClass}>{t("footer.videos")}</a></li>
+              {categories.slice(0, 6).map((c) => (
+                <li key={c.id}>
+                  <Link to={categoryPath(c.id)} className={linkClass}>{localized(c.name, c.nameAr)}</Link>
+                </li>
+              ))}
             </ul>
           </div>
         </div>

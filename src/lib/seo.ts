@@ -1,0 +1,60 @@
+import { useEffect } from "react";
+import copy from "../../shared/seo.json";
+import { useI18n } from "@/i18n/I18nProvider";
+import type { Lang } from "@/i18n/translations";
+
+type SeoPage = "home" | "generator" | "stickers" | "category" | "meme" | "notFound" | "admin";
+
+export const categoryPath = (categoryId: string, subcategoryId?: string | null) =>
+  `/memes/${encodeURIComponent(categoryId)}${subcategoryId ? `/${encodeURIComponent(subcategoryId)}` : ""}`;
+
+export const memePath = (id: string) => `/meme/${encodeURIComponent(id)}`;
+
+/** English lives at the plain URL; other languages add ?lang=. Matches backend/src/seo/common.ts. */
+export const pageUrl = (path: string, lang: Lang, origin = window.location.origin) =>
+  `${origin}${path}${lang === "en" ? "" : `?lang=${lang}`}`;
+
+export function seoText(lang: Lang, page: SeoPage, vars: Record<string, string> = {}) {
+  const fill = (text: string) => text.replace(/\{(\w+)\}/g, (match, key) => vars[key] ?? match);
+  return { title: fill(copy[lang][page].title), description: fill(copy[lang][page].description) };
+}
+
+function headElement(selector: string, create: () => HTMLElement) {
+  const existing = document.head.querySelector<HTMLElement>(selector);
+  if (existing) return existing;
+  return document.head.appendChild(create());
+}
+
+function setMeta(name: string, content: string) {
+  headElement(`meta[name="${name}"]`, () => Object.assign(document.createElement("meta"), { name })).setAttribute("content", content);
+}
+
+/**
+ * Keeps the title, description and canonical link right while moving around the app.
+ * The full set of tags (previews, languages, structured data) comes from the server,
+ * see backend/src/seo. Pass null while the page's data is still loading.
+ */
+export function useSeo(options: { page: SeoPage; path?: string; vars?: Record<string, string> } | null) {
+  const { lang } = useI18n();
+  const text = options && seoText(lang, options.page, options.vars);
+  const title = text?.title;
+  const description = text?.description;
+  const path = options?.path;
+
+  useEffect(() => {
+    if (!title) return;
+    document.title = title;
+    setMeta("description", description);
+
+    const canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (path) {
+      // Keep the server's origin (SITE_URL) when it sent one.
+      const url = pageUrl(path, lang, canonical ? new URL(canonical.href).origin : undefined);
+      (canonical ?? document.head.appendChild(Object.assign(document.createElement("link"), { rel: "canonical" }))).href = url;
+    } else {
+      // Not found and admin pages. Other pages keep the robots tag the server sent.
+      canonical?.remove();
+      setMeta("robots", "noindex, follow");
+    }
+  }, [title, description, path, lang]);
+}

@@ -47,6 +47,7 @@ const Header = ({ searchQuery, onSearchChange }: HeaderProps) => {
       <input
         type="search"
         placeholder={t("search.placeholder")}
+        aria-label={t("search.placeholder")}
         value={draft}
         onChange={(e) => {
           setDraft(e.target.value);

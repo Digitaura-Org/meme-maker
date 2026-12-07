@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useSearchParams } from "react-router-dom";
 import { DirectionProvider } from "@radix-ui/react-direction";
 import { LANGUAGES, dictionaries, type Lang, type TranslationKey } from "./translations";
 
@@ -40,6 +41,7 @@ function detectLanguage(): Lang {
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>(detectLanguage);
+  const [params, setParams] = useSearchParams();
   const dir = LANGUAGES.find((l) => l.code === lang)?.dir ?? "ltr";
 
   useEffect(() => {
@@ -50,7 +52,13 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const setLang = useCallback((next: Lang) => {
     window.localStorage.setItem(STORAGE_KEY, next);
     setLangState(next);
-  }, []);
+    // Otherwise a reload of a ?lang= link would undo the visitor's choice.
+    if (params.has("lang")) {
+      const updated = new URLSearchParams(params);
+      updated.set("lang", next);
+      setParams(updated, { replace: true });
+    }
+  }, [params, setParams]);
 
   const value = useMemo<I18nContextValue>(() => {
     const dict = dictionaries[lang];

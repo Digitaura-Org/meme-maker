@@ -4,12 +4,22 @@ import { memesApi, type Meme } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nProvider";
 
 interface MemeGridProps {
-  selectedCategory: string;
-  selectedSubcategory: string | null;
+  selectedCategory?: string;
+  selectedSubcategory?: string;
   searchQuery: string;
 }
 
 const GRID = "columns-2 gap-4 sm:columns-3 lg:columns-4 xl:columns-5 [&>*]:mb-4 [&>*]:break-inside-avoid";
+
+export const MemeColumns = ({ memes }: { memes: Meme[] }) => (
+  <div className={GRID}>
+    {memes.map((meme, index) => (
+      <div key={meme.id} className="animate-scale-in opacity-0" style={{ animationDelay: `${Math.min(index, 15) * 0.04}s` }}>
+        <MemeCard meme={meme} />
+      </div>
+    ))}
+  </div>
+);
 
 const MemeGrid = ({ selectedCategory, selectedSubcategory, searchQuery }: MemeGridProps) => {
   const { t } = useI18n();
@@ -24,8 +34,8 @@ const MemeGrid = ({ selectedCategory, selectedSubcategory, searchQuery }: MemeGr
     const timer = setTimeout(() => {
       memesApi
         .getAll({
-          category: selectedCategory !== "all" ? selectedCategory : undefined,
-          subcategory: selectedSubcategory || undefined,
+          category: selectedCategory,
+          subcategory: selectedSubcategory,
           search: searchQuery || undefined,
         })
         .then((data) => !cancelled && setMemes(data))
@@ -62,15 +72,7 @@ const MemeGrid = ({ selectedCategory, selectedSubcategory, searchQuery }: MemeGr
     );
   }
 
-  return (
-    <div className={GRID}>
-      {memes.map((meme, index) => (
-        <div key={meme.id} className="animate-scale-in opacity-0" style={{ animationDelay: `${Math.min(index, 15) * 0.04}s` }}>
-          <MemeCard meme={meme} />
-        </div>
-      ))}
-    </div>
-  );
+  return <MemeColumns memes={memes} />;
 };
 
 export default MemeGrid;

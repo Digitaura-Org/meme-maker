@@ -7,6 +7,7 @@ import categoriesRouter from "./routes/categories.js";
 import memesRouter from "./routes/memes.js";
 import templatesRouter from "./routes/templates.js";
 import authRouter from "./routes/auth.js";
+import seoRouter from "./seo/index.js";
 import { initializeDatabase } from "./db/mysql.js";
 import db from "./db/database.js";
 
@@ -28,7 +29,15 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 // Serve uploaded files
-app.use("/uploads", express.static(path.join(__dirname, "../uploads")));
+app.use("/uploads", express.static(path.join(__dirname, "../uploads"), {
+  setHeaders: (res, file) => {
+    // Express doesn't know .jfif (JPEG), and link previews ignore files without an image type
+    if (/\.jfif$/i.test(file)) res.setHeader("Content-Type", "image/jpeg");
+  },
+}));
+
+// Public pages with SEO tags, sitemap.xml and robots.txt (skips /api and /uploads)
+app.use(seoRouter);
 
 // Request logging middleware
 app.use((req, res, next) => {

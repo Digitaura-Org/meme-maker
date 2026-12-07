@@ -139,8 +139,10 @@ export const memesApi = {
     return response.json();
   },
 
-  getById: async (id: string): Promise<Meme> => {
-    const response = await fetch(`${API_BASE_URL}/memes/${id}`);
+  /** Returns null when the meme doesn't exist. */
+  getById: async (id: string): Promise<Meme | null> => {
+    const response = await fetch(`${API_BASE_URL}/memes/${encodeURIComponent(id)}`);
+    if (response.status === 404) return null;
     if (!response.ok) throw new Error("Failed to fetch meme");
     return response.json();
   },

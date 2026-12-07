@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authApi } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nProvider";
+import { useSeo } from "@/lib/seo";
 import { AdminDataProvider } from "@/components/admin/AdminData";
 import AdminLayout from "@/components/admin/AdminLayout";
 import OverviewPage from "@/components/admin/OverviewPage";
@@ -80,13 +81,6 @@ const LoginScreen = ({ onLogin }: { onLogin: () => void }) => {
             {busy && <RefreshCw className="animate-spin" />}
             {t("admin.login")}
           </Button>
-          <div className="rounded-xl bg-secondary p-3 text-center text-xs text-muted-foreground">
-            <p className="mb-1 font-semibold">{t("admin.defaultCreds")}</p>
-            <p>
-              {t("admin.username")}: <code className="rounded bg-card px-1">admin</code> · {t("admin.password")}:{" "}
-              <code className="rounded bg-card px-1">admin123</code>
-            </p>
-          </div>
         </form>
       </main>
       <Footer />
@@ -96,6 +90,7 @@ const LoginScreen = ({ onLogin }: { onLogin: () => void }) => {
 
 const Admin = () => {
   const { t } = useI18n();
+  useSeo({ page: "admin" });
   const [status, setStatus] = useState<"checking" | "in" | "out">("checking");
 
   useEffect(() => {
