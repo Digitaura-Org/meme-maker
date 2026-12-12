@@ -8,11 +8,27 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "../../..")
 export const DIST = path.join(ROOT, "dist");
 
 export type Text = { title: string; description: string };
-type PageKey = "home" | "generator" | "stickers" | "category" | "meme" | "notFound" | "admin";
-type LangCopy = { brand: string; locale: string; dir: string } & Record<PageKey, Text>;
+export const LEGAL_PAGES = ["about", "privacy", "terms", "contact", "dmca"] as const;
+export type LegalPage = (typeof LEGAL_PAGES)[number];
+type PageKey =
+  | "home" | "generator" | "stickers" | "category" | "meme" | "notFound" | "admin"
+  | "search" | "searchEmpty" | "template" | LegalPage;
+type LangCopy = { brand: string; locale: string; dir: string; faq: { question: string; answer: string }[] } & Record<PageKey, Text>;
 
-/** Titles and descriptions, shared with the frontend. */
+/** Titles, descriptions and the FAQ, shared with the frontend. */
 export const copy: Record<string, LangCopy> = JSON.parse(fs.readFileSync(path.join(ROOT, "shared/seo.json"), "utf8"));
+
+export interface Template {
+  id: string;
+  name: string;
+  nameAr: string;
+  image: string;
+}
+
+/** The meme generator's templates, shared with the frontend. */
+export const templates: Template[] = JSON.parse(fs.readFileSync(path.join(ROOT, "shared/templates.json"), "utf8")).templates;
+
+export const templatePath = (id: string) => `/template/${encodeURIComponent(id)}`;
 export const LANGS = Object.keys(copy);
 export const DEFAULT_LANG = "en";
 
@@ -35,7 +51,8 @@ export const localized = (lang: string, name: string, nameAr?: string | null) =>
   lang === "ar" && nameAr?.trim() ? nameAr : name;
 
 /** English lives at the plain URL; other languages add ?lang=. Matches src/lib/seo.ts. */
-export const withLang = (pathname: string, lang: string) => (lang === DEFAULT_LANG ? pathname : `${pathname}?lang=${lang}`);
+export const withLang = (pathname: string, lang: string) =>
+  lang === DEFAULT_LANG ? pathname : `${pathname}${pathname.includes("?") ? "&" : "?"}lang=${lang}`;
 
 export const categoryPath = (categoryId: string, subcategoryId?: string) =>
   `/memes/${encodeURIComponent(categoryId)}${subcategoryId ? `/${encodeURIComponent(subcategoryId)}` : ""}`;

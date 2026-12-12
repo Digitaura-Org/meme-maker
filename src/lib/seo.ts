@@ -3,16 +3,20 @@ import copy from "../../shared/seo.json";
 import { useI18n } from "@/i18n/I18nProvider";
 import type { Lang } from "@/i18n/translations";
 
-type SeoPage = "home" | "generator" | "stickers" | "category" | "meme" | "notFound" | "admin";
+export type SeoPage =
+  | "home" | "generator" | "stickers" | "category" | "meme" | "notFound" | "admin"
+  | "search" | "searchEmpty" | "template" | "about" | "privacy" | "terms" | "contact" | "dmca";
 
 export const categoryPath = (categoryId: string, subcategoryId?: string | null) =>
   `/memes/${encodeURIComponent(categoryId)}${subcategoryId ? `/${encodeURIComponent(subcategoryId)}` : ""}`;
 
 export const memePath = (id: string) => `/meme/${encodeURIComponent(id)}`;
 
+export const templatePath = (id: string) => `/template/${encodeURIComponent(id)}`;
+
 /** English lives at the plain URL; other languages add ?lang=. Matches backend/src/seo/common.ts. */
 export const pageUrl = (path: string, lang: Lang, origin = window.location.origin) =>
-  `${origin}${path}${lang === "en" ? "" : `?lang=${lang}`}`;
+  `${origin}${path}${lang === "en" ? "" : `${path.includes("?") ? "&" : "?"}lang=${lang}`}`;
 
 export function seoText(lang: Lang, page: SeoPage, vars: Record<string, string> = {}) {
   const fill = (text: string) => text.replace(/\{(\w+)\}/g, (match, key) => vars[key] ?? match);
@@ -34,12 +38,13 @@ function setMeta(name: string, content: string) {
  * The full set of tags (previews, languages, structured data) comes from the server,
  * see backend/src/seo. Pass null while the page's data is still loading.
  */
-export function useSeo(options: { page: SeoPage; path?: string; vars?: Record<string, string> } | null) {
+export function useSeo(options: { page: SeoPage; path?: string; vars?: Record<string, string>; noindex?: boolean } | null) {
   const { lang } = useI18n();
   const text = options && seoText(lang, options.page, options.vars);
   const title = text?.title;
   const description = text?.description;
   const path = options?.path;
+  const noindex = options?.noindex;
 
   useEffect(() => {
     if (!title) return;
@@ -54,7 +59,7 @@ export function useSeo(options: { page: SeoPage; path?: string; vars?: Record<st
     } else {
       // Not found and admin pages. Other pages keep the robots tag the server sent.
       canonical?.remove();
-      setMeta("robots", "noindex, follow");
     }
-  }, [title, description, path, lang]);
+    if (!path || noindex) setMeta("robots", "noindex, follow");
+  }, [title, description, path, lang, noindex]);
 }

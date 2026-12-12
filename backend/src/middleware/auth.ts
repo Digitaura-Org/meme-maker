@@ -26,6 +26,9 @@ export const authenticateToken = (req: AuthRequest, res: Response, next: NextFun
   next();
 };
 
+/** True when the request carries the admin token (for routes that are public but give admins more). */
+export const isAdmin = (req: Request) => req.headers["authorization"]?.split(" ")[1] === ADMIN_TOKEN;
+
 export const loginCredentials = {
   username: ADMIN_USERNAME,
   password: ADMIN_PASSWORD,

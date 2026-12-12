@@ -1,7 +1,20 @@
 /** Works out the title, description, links and structured data for each public URL. */
 import db from "../db/database.js";
 import type { Meme } from "../types/index.js";
-import { absolute, categoryPath, copy, localized, memeImage, memePath, withLang, type Page } from "./common.js";
+import {
+  LEGAL_PAGES,
+  absolute,
+  categoryPath,
+  copy,
+  localized,
+  memeImage,
+  memePath,
+  templatePath,
+  templates,
+  withLang,
+  type LegalPage,
+  type Page,
+} from "./common.js";
 
 const fill = (text: string, vars: Record<string, string>) =>
   text.replace(/\{(\w+)\}/g, (match, key) => vars[key] ?? match);
@@ -36,8 +49,60 @@ async function homePage(origin: string, lang: string): Promise<Page> {
       ...categories.map((c) => ({ href: withLang(categoryPath(c.id), lang), text: localized(lang, c.name, c.nameAr) })),
       ...memeLinks(memes, lang),
     ],
-    jsonLd: [schema("WebSite", { name: copy[lang].brand, url: `${origin}/`, description, inLanguage: lang })],
+    jsonLd: [
+      schema("WebSite", {
+        name: copy[lang].brand,
+        url: `${origin}/`,
+        description,
+        inLanguage: lang,
+        potentialAction: {
+          "@type": "SearchAction",
+          target: { "@type": "EntryPoint", urlTemplate: `${origin}/search?q={search_term_string}` },
+          "query-input": "required name=search_term_string",
+        },
+      }),
+      // Same questions and answers as the FAQ on the page (src/components/Faq.tsx)
+      schema("FAQPage", {
+        mainEntity: copy[lang].faq.map(({ question, answer }) => ({
+          "@type": "Question",
+          name: question,
+          acceptedAnswer: { "@type": "Answer", text: answer },
+        })),
+      }),
+    ],
   };
+}
+
+function templatePage(origin: string, lang: string, id: string): Page | null {
+  const template = templates.find((t) => t.id === id);
+  if (!template) return null;
+  const name = localized(lang, template.name, template.nameAr);
+  const fill2 = (text: string) => fill(text, { name });
+  return {
+    path: templatePath(template.id),
+    title: fill2(copy[lang].template.title),
+    description: fill2(copy[lang].template.description),
+    heading: name,
+    image: template.image,
+    links: [
+      { href: withLang(`/generator?template=${template.id}`, lang), text: toolName(lang, "generator") },
+      ...templates
+        .filter((t) => t.id !== template.id)
+        .map((t) => ({ href: withLang(templatePath(t.id), lang), text: localized(lang, t.name, t.nameAr) })),
+    ],
+    jsonLd: [
+      breadcrumbs(origin, lang, [
+        { name: toolName(lang, "generator"), path: "/generator" },
+        { name, path: templatePath(template.id) },
+      ]),
+      schema("ImageObject", { name, contentUrl: absolute(origin, template.image) }),
+    ],
+  };
+}
+
+function legalPage(lang: string, key: LegalPage): Page {
+  const { title, description } = copy[lang][key];
+  return { path: `/${key}`, title, description, heading: title.split(" | ")[0] };
 }
 
 function toolPage(origin: string, lang: string, key: "generator" | "stickers"): Page {
@@ -142,7 +207,7 @@ async function memePage(origin: string, lang: string, id: string): Promise<Page 
 }
 
 export async function resolvePage(origin: string, lang: string, pathname: string): Promise<Page> {
-  const plain = (key: "notFound" | "admin"): Page => ({
+  const plain = (key: "notFound" | "admin" | "searchEmpty"): Page => ({
     ...copy[lang][key],
     path: pathname,
     heading: copy[lang][key].title,
@@ -161,6 +226,10 @@ export async function resolvePage(origin: string, lang: string, pathname: string
   if (parts.length === 0) return homePage(origin, lang);
   if (section === "admin") return plain("admin");
   if (parts.length === 1 && (section === "generator" || section === "stickers")) return toolPage(origin, lang, section);
+  if (parts.length === 1 && (LEGAL_PAGES as readonly string[]).includes(section)) return legalPage(lang, section as LegalPage);
+  // Search results are for people, not for search engines.
+  if (parts.length === 1 && section === "search") return { ...plain("searchEmpty"), noindex: true };
+  if (section === "template" && parts.length === 2) return templatePage(origin, lang, id) ?? notFound;
   if (section === "memes" && (parts.length === 2 || parts.length === 3)) {
     return (await categoryPage(origin, lang, id, subId)) ?? notFound;
   }

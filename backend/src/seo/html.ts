@@ -25,6 +25,9 @@ function renderHead(page: Page, origin: string, lang: string) {
     meta("name", "twitter:description", page.description),
     meta("name", "twitter:image", image),
   ];
+  // Ownership checks for Google Search Console and Bing Webmaster Tools (set in backend/.env)
+  if (process.env.GOOGLE_SITE_VERIFICATION) tags.push(meta("name", "google-site-verification", process.env.GOOGLE_SITE_VERIFICATION));
+  if (process.env.BING_SITE_VERIFICATION) tags.push(meta("name", "msvalidate.01", process.env.BING_SITE_VERIFICATION));
   if (page.status !== 404) tags.push(`<link rel="canonical" href="${escapeHtml(url)}" />`);
   if (!page.noindex) {
     for (const l of LANGS) {

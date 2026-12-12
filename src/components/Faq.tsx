@@ -1,16 +1,11 @@
 import { Plus } from "lucide-react";
+import copy from "../../shared/seo.json";
 import { useI18n } from "@/i18n/I18nProvider";
 
+/** The questions and answers come from shared/seo.json, which the server also turns into FAQPage data. */
 const Faq = () => {
-  const { t } = useI18n();
-  const items = [
-    { question: t("faq.freeQ"), answer: t("faq.freeA") },
-    { question: t("faq.makeQ"), answer: t("faq.makeA") },
-    { question: t("faq.stickerQ"), answer: t("faq.stickerA") },
-    { question: t("faq.watermarkQ"), answer: t("faq.watermarkA") },
-    { question: t("faq.privacyQ"), answer: t("faq.privacyA") },
-    { question: t("faq.dataQ"), answer: t("faq.dataA") },
-  ];
+  const { t, lang } = useI18n();
+  const items = copy[lang].faq;
 
   return (
     <section className="container mx-auto max-w-3xl px-4 pt-14">

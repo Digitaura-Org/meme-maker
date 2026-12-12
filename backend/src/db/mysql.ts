@@ -120,6 +120,39 @@ export async function initializeDatabase() {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
 
+    // One like and one download per visitor per meme, so the counters can't be pumped
+    // by repeating a request. Also feeds the 7-day trending score.
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS meme_reactions (
+        meme_id VARCHAR(255) NOT NULL,
+        visitor_id VARCHAR(64) NOT NULL,
+        kind ENUM('like', 'download') NOT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (meme_id, kind, visitor_id),
+        INDEX idx_recent (created_at),
+        FOREIGN KEY (meme_id) REFERENCES memes(id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `);
+
+    // Copyright and abuse reports sent from meme pages and /dmca.
+    // No foreign key: a report must survive the meme being taken down.
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS reports (
+        id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        meme_id VARCHAR(255),
+        reason VARCHAR(30) NOT NULL,
+        message VARCHAR(2000),
+        email VARCHAR(200),
+        url VARCHAR(500),
+        ip VARCHAR(45) NOT NULL,
+        status ENUM('open', 'resolved') NOT NULL DEFAULT 'open',
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_status (status, created_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `);
+
+    await normalizeSlugs();
+
     console.log("✅ Database initialized successfully");
   } catch (error) {
     console.error("❌ Database initialization error:", error);
@@ -130,3 +163,61 @@ export async function initializeDatabase() {
 export default pool;
 
 
+
+/**
+ * Older categories were created with IDs such as "arabic movies", which end up as
+ * /memes/cinema/arabic%20movies. Gives each one a clean ID and moves everything
+ * that points at it. The old URLs redirect (see seo/index.ts).
+ */
+async function normalizeSlugs() {
+  const { slugify } = await import("../lib/slug.js");
+  const conn = await pool.getConnection();
+  const freeId = async (table: string, wanted: string) => {
+    let id = wanted || "category";
+    for (let n = 2; ; n++) {
+      const [rows] = (await conn.query(`SELECT 1 FROM ${table} WHERE id = ?`, [id])) as [any[], any];
+      if (rows.length === 0) return id;
+      id = `${wanted}-${n}`;
+    }
+  };
+  try {
+    const [cats] = (await conn.query("SELECT id FROM categories")) as [any[], any];
+    for (const { id } of cats) {
+      if (slugify(id) === id) continue;
+      const next = await freeId("categories", slugify(id));
+      await conn.beginTransaction();
+      await conn.query(
+        "INSERT INTO categories (id, name, nameAr, icon, created_at) SELECT ?, name, nameAr, icon, created_at FROM categories WHERE id = ?",
+        [next, id],
+      );
+      for (const table of ["subcategories", "memes", "templates"]) {
+        await conn.query(`UPDATE ${table} SET category_id = ? WHERE category_id = ?`, [next, id]);
+      }
+      await conn.query("DELETE FROM categories WHERE id = ?", [id]);
+      await conn.commit();
+      console.log(`Renamed category "${id}" to "${next}"`);
+    }
+
+    const [subs] = (await conn.query("SELECT id FROM subcategories")) as [any[], any];
+    for (const { id } of subs) {
+      if (slugify(id) === id) continue;
+      const next = await freeId("subcategories", slugify(id));
+      await conn.beginTransaction();
+      await conn.query(
+        "INSERT INTO subcategories (id, category_id, name, nameAr, created_at) SELECT ?, category_id, name, nameAr, created_at FROM subcategories WHERE id = ?",
+        [next, id],
+      );
+      for (const table of ["memes", "templates"]) {
+        await conn.query(`UPDATE ${table} SET subcategory_id = ? WHERE subcategory_id = ?`, [next, id]);
+      }
+      await conn.query("DELETE FROM subcategories WHERE id = ?", [id]);
+      await conn.commit();
+      console.log(`Renamed subcategory "${id}" to "${next}"`);
+    }
+  } catch (error) {
+    await conn.rollback().catch(() => undefined);
+    console.error("Failed to clean up category IDs:", error);
+  } finally {
+    conn.release();
+  }
+}

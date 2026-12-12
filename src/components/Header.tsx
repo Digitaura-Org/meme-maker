@@ -1,19 +1,17 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Search, Menu, X, Wand2, Upload, Sticker, Compass } from "lucide-react";
+import { Search, Menu, X, Wand2, Sticker, Compass } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Button } from "@/components/ui/button";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import Logo from "@/components/Logo";
 import { useI18n } from "@/i18n/I18nProvider";
 import { cn } from "@/lib/utils";
 
 interface HeaderProps {
-  /** When provided, search filters in place. Otherwise submitting search goes to the browse page. */
+  /** The search box's starting text (the search page passes its query). */
   searchQuery?: string;
-  onSearchChange?: (query: string) => void;
 }
 
-const Header = ({ searchQuery, onSearchChange }: HeaderProps) => {
+const Header = ({ searchQuery }: HeaderProps) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [draft, setDraft] = useState(searchQuery ?? "");
   const location = useLocation();
@@ -32,13 +30,11 @@ const Header = ({ searchQuery, onSearchChange }: HeaderProps) => {
     { to: "/stickers", label: t("nav.stickers"), icon: Sticker },
   ];
 
+  // Searching opens /search?q=…, a page of its own that can be shared and bookmarked.
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (onSearchChange) {
-      document.getElementById("feed")?.scrollIntoView({ behavior: "smooth" });
-      return;
-    }
-    navigate(draft.trim() ? `/?q=${encodeURIComponent(draft.trim())}#feed` : "/#feed");
+    const query = draft.trim();
+    navigate(query ? `/search?q=${encodeURIComponent(query)}` : "/search");
   };
 
   const searchField = (
@@ -49,10 +45,8 @@ const Header = ({ searchQuery, onSearchChange }: HeaderProps) => {
         placeholder={t("search.placeholder")}
         aria-label={t("search.placeholder")}
         value={draft}
-        onChange={(e) => {
-          setDraft(e.target.value);
-          onSearchChange?.(e.target.value);
-        }}
+        onChange={(e) => setDraft(e.target.value)}
+        enterKeyHint="search"
         className="h-11 w-full rounded-xl border-2 border-ink bg-card pe-4 ps-10 text-foreground placeholder:text-muted-foreground transition-shadow focus:shadow-brut-sm focus:outline-none"
       />
     </form>
@@ -87,12 +81,6 @@ const Header = ({ searchQuery, onSearchChange }: HeaderProps) => {
 
           <div className="ms-auto flex items-center gap-2 lg:ms-2">
             <LanguageSwitcher />
-            <Button variant="gold" size="sm" className="hidden h-10 sm:inline-flex" asChild>
-              <Link to="/admin">
-                <Upload />
-                {t("nav.upload")}
-              </Link>
-            </Button>
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className="inline-flex h-10 w-10 items-center justify-center rounded-xl border-2 border-ink bg-card lg:hidden"
@@ -120,12 +108,6 @@ const Header = ({ searchQuery, onSearchChange }: HeaderProps) => {
                   {label}
                 </Link>
               ))}
-              <Button variant="gold" className="mt-1 w-full sm:hidden" asChild>
-                <Link to="/admin">
-                  <Upload />
-                  {t("nav.upload")}
-                </Link>
-              </Button>
             </div>
           </nav>
         )}

@@ -1,4 +1,4 @@
-import type { VisitorAction } from "./activity";
+import { getVisitorId, type VisitorAction } from "./activity";
 
 export const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3017/api";
 const FILE_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, "");
@@ -54,6 +54,8 @@ export interface Category {
   nameAr: string;
   icon: string;
   subcategories?: Subcategory[];
+  /** How many memes it holds */
+  memeCount?: number;
 }
 
 export interface Subcategory {
@@ -61,6 +63,7 @@ export interface Subcategory {
   category_id: string;
   name: string;
   nameAr: string;
+  memeCount?: number;
 }
 
 export interface Meme {
@@ -125,6 +128,7 @@ export const memesApi = {
     category?: string;
     subcategory?: string;
     search?: string;
+    sort?: "new" | "top" | "trending";
     limit?: number;
     offset?: number;
   }): Promise<Meme[]> => {
@@ -132,11 +136,13 @@ export const memesApi = {
     if (filters?.category) params.append("category", filters.category);
     if (filters?.subcategory) params.append("subcategory", filters.subcategory);
     if (filters?.search) params.append("search", filters.search);
+    if (filters?.sort) params.append("sort", filters.sort);
     if (filters?.limit) params.append("limit", filters.limit.toString());
     if (filters?.offset) params.append("offset", filters.offset.toString());
 
     const url = `${API_BASE_URL}/memes${params.toString() ? `?${params.toString()}` : ""}`;
-    const response = await fetch(url);
+    // Signed-in admins get every meme when no limit is given; visitors get one page.
+    const response = await fetch(url, { headers: getAuthHeaders() });
     if (!response.ok) throw new Error("Failed to fetch memes");
     return response.json();
   },
@@ -225,20 +231,68 @@ export const memesApi = {
     if (!response.ok) await failWith(response, "Failed to delete meme");
   },
 
-  like: async (id: string): Promise<Meme> => {
-    const response = await fetch(`${API_BASE_URL}/memes/${id}/like`, {
+  /** Counted once per visitor. `undo` takes the like back. */
+  like: (id: string, undo = false) => react(id, "like", undo ? "DELETE" : "POST"),
+
+  /** Counted once per visitor. */
+  download: (id: string) => react(id, "download", "POST"),
+};
+
+async function react(id: string, kind: "like" | "download", method: "POST" | "DELETE"): Promise<Meme> {
+  const response = await fetch(`${API_BASE_URL}/memes/${encodeURIComponent(id)}/${kind}`, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ visitorId: getVisitorId() }),
+  });
+  if (!response.ok) throw new Error(`Failed to save ${kind}`);
+  return response.json();
+}
+
+// Copyright and abuse reports
+export const REPORT_REASONS = ["copyright", "offensive", "personal", "spam", "other"] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number];
+
+export interface Report {
+  id: number;
+  memeId: string | null;
+  memeTitle: string | null;
+  reason: ReportReason;
+  message: string | null;
+  email: string | null;
+  url: string | null;
+  ip: string;
+  status: "open" | "resolved";
+  time: number;
+}
+
+export const reportsApi = {
+  send: async (report: { memeId?: string; reason: ReportReason; message?: string; email?: string; url?: string }) => {
+    const response = await fetch(`${API_BASE_URL}/reports`, {
       method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(report),
     });
-    if (!response.ok) throw new Error("Failed to like meme");
+    if (!response.ok) await failWith(response, "Failed to send report");
+  },
+
+  list: async (): Promise<Report[]> => {
+    const response = await fetch(`${API_BASE_URL}/reports`, { headers: getAuthHeaders() });
+    if (!response.ok) await failWith(response, "Failed to load reports");
     return response.json();
   },
 
-  download: async (id: string): Promise<Meme> => {
-    const response = await fetch(`${API_BASE_URL}/memes/${id}/download`, {
-      method: "POST",
+  setStatus: async (id: number, status: Report["status"]) => {
+    const response = await fetch(`${API_BASE_URL}/reports/${id}`, {
+      method: "PUT",
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ status }),
     });
-    if (!response.ok) throw new Error("Failed to increment download");
-    return response.json();
+    if (!response.ok) await failWith(response, "Failed to update report");
+  },
+
+  delete: async (id: number) => {
+    const response = await fetch(`${API_BASE_URL}/reports/${id}`, { method: "DELETE", headers: getAuthHeaders() });
+    if (!response.ok) await failWith(response, "Failed to delete report");
   },
 };
 

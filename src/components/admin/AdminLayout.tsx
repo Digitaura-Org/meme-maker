@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   ExternalLink,
+  Flag,
   FolderTree,
   Image,
   LayoutDashboard,
@@ -30,6 +31,7 @@ const NAV: { to: string; label: TranslationKey; icon: LucideIcon; end?: boolean;
   { to: "/admin/memes", label: "admin.tabMemes", icon: Image, count: "memes" },
   { to: "/admin/templates", label: "admin.tabTemplates", icon: LayoutGrid, count: "templates" },
   { to: "/admin/visitors", label: "visit.title", icon: Users },
+  { to: "/admin/reports", label: "admin.tabReports", icon: Flag },
 ];
 
 const SidebarContent = ({ onNavigate, onLogout }: { onNavigate?: () => void; onLogout: () => void }) => {

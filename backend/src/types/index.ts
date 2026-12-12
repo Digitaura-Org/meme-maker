@@ -4,6 +4,8 @@ export interface Category {
   nameAr: string;
   icon: string;
   subcategories?: Subcategory[];
+  /** Memes in this category, from getCategories */
+  memeCount?: number;
   created_at?: string;
   updated_at?: string;
 }
@@ -13,6 +15,7 @@ export interface Subcategory {
   category_id: string;
   name: string;
   nameAr: string;
+  memeCount?: number;
   created_at?: string;
   updated_at?: string;
 }

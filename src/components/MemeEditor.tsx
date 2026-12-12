@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect, type DragEvent, type ChangeEvent } from "react";
+import { useState, useRef, useEffect, useCallback, type DragEvent, type ChangeEvent } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
@@ -22,14 +23,25 @@ import {
   Wand2,
   LayoutGrid,
   Layers,
+  Undo2,
+  Redo2,
+  Square,
 } from "lucide-react";
 import { toast } from "sonner";
 import { track } from "@/lib/activity";
 import { useI18n } from "@/i18n/I18nProvider";
 import { captionPresets, dictionaries, type TranslationKey } from "@/i18n/translations";
 import { cn } from "@/lib/utils";
+import { templatePath } from "@/lib/seo";
+import { findTemplate, memeTemplates, templateName, type MemeTemplate } from "@/lib/templates";
 
-const MAX_CANVAS_EDGE = 1600;
+/**
+ * Every meme is exported with its long side at this size, whatever the source picture,
+ * so small templates come out sharp and captions keep the same proportions.
+ */
+const EXPORT_LONG_EDGE = 1200;
+const BLANK_SIZE = 1200;
+const HISTORY_LIMIT = 100;
 
 interface TextOverlay {
   id: string;
@@ -42,76 +54,6 @@ interface TextOverlay {
   strokeColor: string;
   strokeWidth: number;
 }
-
-interface MemeTemplate {
-  id: string;
-  name: string;
-  url: string;
-  category: string;
-}
-
-const memeTemplates: MemeTemplate[] = [
-  {
-    id: "1",
-    name: "Drake Hotline",
-    url: "https://i.imgflip.com/30b1gx.jpg",
-    category: "Classic",
-  },
-  {
-    id: "2",
-    name: "Distracted Boyfriend",
-    url: "https://i.imgflip.com/1ur9b0.jpg",
-    category: "Classic",
-  },
-  {
-    id: "3",
-    name: "Two Buttons",
-    url: "https://i.imgflip.com/1g8my4.jpg",
-    category: "Classic",
-  },
-  {
-    id: "4",
-    name: "Change My Mind",
-    url: "https://i.imgflip.com/24y43o.jpg",
-    category: "Classic",
-  },
-  {
-    id: "5",
-    name: "Expanding Brain",
-    url: "https://i.imgflip.com/1jwhww.jpg",
-    category: "Classic",
-  },
-  {
-    id: "6",
-    name: "Buff Doge vs Cheems",
-    url: "https://i.imgflip.com/43a45p.png",
-    category: "Modern",
-  },
-  {
-    id: "9",
-    name: "Woman Yelling at a Cat",
-    url: "https://i.imgflip.com/345v97.jpg",
-    category: "Modern",
-  },
-  {
-    id: "10",
-    name: "This Is Fine",
-    url: "https://i.imgflip.com/wxica.jpg",
-    category: "Modern",
-  },
-  {
-    id: "7",
-    name: "Gru's Plan",
-    url: "https://i.imgflip.com/26jxvz.jpg",
-    category: "Classic",
-  },
-  {
-    id: "8",
-    name: "Is This A Pigeon",
-    url: "https://i.imgflip.com/1o00in.jpg",
-    category: "Classic",
-  },
-];
 
 const fontFamilies = [
   { value: "Impact", label: "Impact (Classic)" },
@@ -133,9 +75,9 @@ const textColors: { value: string; label: TranslationKey }[] = [
 ];
 
 const templateCategories: { value: string; label: TranslationKey }[] = [
-  { value: "All", label: "editor.catAll" },
-  { value: "Classic", label: "editor.catClassic" },
-  { value: "Modern", label: "editor.catModern" },
+  { value: "all", label: "editor.catAll" },
+  { value: "classic", label: "editor.catClassic" },
+  { value: "modern", label: "editor.catModern" },
 ];
 
 /** Every language's default caption, so a language switch can swap untouched defaults. */
@@ -145,58 +87,117 @@ const DEFAULT_CAPTIONS = new Set(
 
 
 function fitCanvasSize(width: number, height: number) {
-  const scale = Math.min(1, MAX_CANVAS_EDGE / Math.max(width, height));
+  const scale = EXPORT_LONG_EDGE / Math.max(width, height);
   return {
     width: Math.max(1, Math.round(width * scale)),
     height: Math.max(1, Math.round(height * scale)),
   };
 }
 
-function defaultOverlays(top: string, bottom: string): TextOverlay[] {
-  return [
-    {
-      id: "1",
-      text: top,
-      x: 50,
-      y: 10,
-      fontSize: 40,
-      color: "#FFFFFF",
-      fontFamily: "Impact",
-      strokeColor: "#000000",
-      strokeWidth: 3,
-    },
-    {
-      id: "2",
-      text: bottom,
-      x: 50,
-      y: 90,
-      fontSize: 40,
-      color: "#FFFFFF",
-      fontFamily: "Impact",
-      strokeColor: "#000000",
-      strokeWidth: 3,
-    },
-  ];
+const captionKey = (index: number): TranslationKey =>
+  index === 0 ? "editor.topText" : index === 1 ? "editor.bottomText" : "editor.newText";
+
+/** Caption layers for a template (its own caption spots), or classic top and bottom text. */
+function defaultOverlays(lang: keyof typeof dictionaries, template?: MemeTemplate | null): TextOverlay[] {
+  const spots = template?.captions.length ? template.captions : [{ x: 50, y: 10 }, { x: 50, y: 90 }];
+  return spots.map((spot, i) => ({
+    id: String(i + 1),
+    text: dictionaries[lang][captionKey(i)],
+    x: spot.x,
+    y: spot.y,
+    fontSize: spot.fontSize ?? 40,
+    color: spot.color ?? "#FFFFFF",
+    fontFamily: "Impact",
+    strokeColor: "#000000",
+    strokeWidth: spot.strokeWidth ?? 3,
+  }));
+}
+
+/** A plain picture of one colour, for memes that start from nothing. */
+function blankImage(color: string) {
+  const canvas = document.createElement("canvas");
+  canvas.width = BLANK_SIZE;
+  canvas.height = BLANK_SIZE;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, BLANK_SIZE, BLANK_SIZE);
+  }
+  const img = new Image();
+  img.src = canvas.toDataURL("image/png");
+  return img;
+}
+
+/**
+ * Undo and redo for the caption layers. Changes are saved after a short pause,
+ * so one drag or one slider move is a single step.
+ */
+function useHistory<T>(value: T, setValue: (value: T) => void) {
+  const history = useRef({ stack: [value], index: 0 });
+  const restoring = useRef(false);
+  const [, rerender] = useState(0);
+
+  useEffect(() => {
+    if (restoring.current) {
+      restoring.current = false;
+      return;
+    }
+    const timer = setTimeout(() => {
+      const h = history.current;
+      if (h.stack[h.index] === value) return;
+      h.stack = [...h.stack.slice(Math.max(0, h.index + 1 - HISTORY_LIMIT), h.index + 1), value];
+      h.index = h.stack.length - 1;
+      rerender((n) => n + 1);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [value]);
+
+  const go = (step: -1 | 1) => {
+    const h = history.current;
+    // A change still waiting for the pause counts as the newest step.
+    if (h.stack[h.index] !== value) {
+      h.stack = [...h.stack.slice(0, h.index + 1), value];
+      h.index = h.stack.length - 1;
+    }
+    const target = h.index + step;
+    if (target < 0 || target >= h.stack.length) return;
+    h.index = target;
+    restoring.current = true;
+    setValue(h.stack[target]);
+    rerender((n) => n + 1);
+  };
+
+  const h = history.current;
+  const pending = h.stack[h.index] !== value;
+  return {
+    undo: () => go(-1),
+    redo: () => go(1),
+    canUndo: h.index > 0 || pending,
+    canRedo: !pending && h.index < h.stack.length - 1,
+  };
 }
 
 export default function MemeEditor() {
   const { t, lang } = useI18n();
+  const [params, setParams] = useSearchParams();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const objectUrlRef = useRef<string | null>(null);
+  const loadIdRef = useRef(0);
+  // /generator?template=drake opens that template, so a template can be linked and shared.
   const [selectedTemplate, setSelectedTemplate] = useState<MemeTemplate | null>(
-    memeTemplates[0]
+    () => findTemplate(params.get("template")) ?? memeTemplates[0],
   );
   const [customImageName, setCustomImageName] = useState<string | null>(null);
-  const [textOverlays, setTextOverlays] = useState<TextOverlay[]>(() =>
-    defaultOverlays(t("editor.topText"), t("editor.bottomText")),
-  );
+  const [blankColor, setBlankColor] = useState<string | null>(null);
+  const [textOverlays, setTextOverlays] = useState<TextOverlay[]>(() => defaultOverlays(lang, selectedTemplate));
+  const history = useHistory(textOverlays, setTextOverlays);
   const [selectedOverlay, setSelectedOverlay] = useState<string>("1");
   const [loadedImage, setLoadedImage] = useState<HTMLImageElement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isFileDragOver, setIsFileDragOver] = useState(false);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
-  const [templateCategory, setTemplateCategory] = useState<string>("All");
+  const [templateCategory, setTemplateCategory] = useState<string>("all");
   const [downloading, setDownloading] = useState(false);
 
   useEffect(() => {
@@ -210,8 +211,8 @@ export default function MemeEditor() {
     setTextOverlays((overlays) =>
       overlays.map((o) => {
         if (!DEFAULT_CAPTIONS.has(o.text)) return o;
-        const key: TranslationKey = o.id === "1" ? "editor.topText" : o.id === "2" ? "editor.bottomText" : "editor.newText";
-        return { ...o, text: dictionaries[lang][key] };
+        const index = Number(o.id) - 1;
+        return { ...o, text: dictionaries[lang][Number.isInteger(index) && index < 50 ? captionKey(index) : "editor.newText"] };
       }),
     );
   }, [lang]);
@@ -220,30 +221,44 @@ export default function MemeEditor() {
   useEffect(() => {
     if (!selectedTemplate || customImageName) return;
     let cancelled = false;
-    const url = selectedTemplate.url;
+    // The local copy first; the original host if the copy is missing.
+    const urls = [...new Set([selectedTemplate.image, selectedTemplate.source])];
 
-    const apply = (img: HTMLImageElement) => {
-      if (!cancelled) setLoadedImage(img);
-    };
-
-    const withCors = new Image();
-    withCors.crossOrigin = "anonymous";
-    withCors.onload = () => apply(withCors);
-    withCors.onerror = () => {
-      // Some hosts block CORS; still show the template (download may need a local upload).
-      const fallback = new Image();
-      fallback.onload = () => apply(fallback);
-      fallback.onerror = () => {
-        if (!cancelled) toast.error(t("editor.templateLoadFailed"));
+    const tryUrl = (index: number) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => {
+        if (!cancelled) setLoadedImage(img);
       };
-      fallback.src = url;
+      img.onerror = () => {
+        if (cancelled) return;
+        if (index + 1 < urls.length) tryUrl(index + 1);
+        else toast.error(t("editor.templateLoadFailed"));
+      };
+      img.src = urls[index];
     };
-    withCors.src = url;
+    tryUrl(0);
 
     return () => {
       cancelled = true;
     };
   }, [selectedTemplate, customImageName]);
+
+  // Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y, except while typing (the text box has its own undo).
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey)) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, [contenteditable=true]")) return;
+      const key = event.key.toLowerCase();
+      if (key === "z" && !event.shiftKey) history.undo();
+      else if ((key === "z" && event.shiftKey) || key === "y") history.redo();
+      else return;
+      event.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   // Render canvas
   useEffect(() => {
@@ -308,20 +323,65 @@ export default function MemeEditor() {
 
     const url = URL.createObjectURL(file);
     objectUrlRef.current = url;
+    // Only the newest file may report back, so a slow or repeated load can't show a stale error.
+    const loadId = ++loadIdRef.current;
     const img = new Image();
     img.onload = () => {
+      if (loadId !== loadIdRef.current) return;
       setLoadedImage(img);
       setCustomImageName(file.name);
+      setBlankColor(null);
       track("open_photo"); // only that it happened: the photo and its name stay private
       setSelectedTemplate(null);
+      setTemplateParam(null);
       toast.success(t("editor.imageLoaded"));
     };
-    img.onerror = () => {
+    img.onerror = (event) => {
+      if (loadId !== loadIdRef.current) return;
+      console.error("Could not open image", file.type, event);
       URL.revokeObjectURL(url);
       if (objectUrlRef.current === url) objectUrlRef.current = null;
       toast.error(t("editor.imageOpenFailed"));
     };
     img.src = url;
+  };
+
+  const setTemplateParam = useCallback(
+    (id: string | null) => {
+      const next = new URLSearchParams(window.location.search);
+      if (id) next.set("template", id);
+      else next.delete("template");
+      setParams(next, { replace: true, preventScrollReset: true });
+    },
+    [setParams],
+  );
+
+  /** Lays the captions out for a new picture, keeping any text the visitor already wrote. */
+  const relayout = (template: MemeTemplate | null) => {
+    setTextOverlays((current) => {
+      const fresh = defaultOverlays(lang, template);
+      const written = current.filter((o) => !DEFAULT_CAPTIONS.has(o.text));
+      if (written.length === 0) return fresh;
+      const merged = fresh.map((o, i) => (current[i] && !DEFAULT_CAPTIONS.has(current[i].text) ? { ...o, text: current[i].text } : o));
+      const extra = current.slice(fresh.length).filter((o) => !DEFAULT_CAPTIONS.has(o.text));
+      return [...merged, ...extra.map((o, i) => ({ ...o, id: String(fresh.length + i + 1) }))];
+    });
+    setSelectedOverlay("1");
+  };
+
+  const startBlank = (color: string) => {
+    loadIdRef.current++;
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current);
+      objectUrlRef.current = null;
+    }
+    const img = blankImage(color);
+    img.onload = () => setLoadedImage(img);
+    setBlankColor(color);
+    setCustomImageName(t("editor.blank"));
+    if (selectedTemplate) relayout(null);
+    setSelectedTemplate(null);
+    setTemplateParam(null);
   };
 
   const onFileChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -338,19 +398,23 @@ export default function MemeEditor() {
   };
 
   const selectTemplate = (template: MemeTemplate) => {
+    loadIdRef.current++;
     if (objectUrlRef.current) {
       URL.revokeObjectURL(objectUrlRef.current);
       objectUrlRef.current = null;
     }
     setCustomImageName(null);
+    setBlankColor(null);
     setSelectedTemplate(template);
-    track("use_template", template.name);
+    setTemplateParam(template.id);
+    relayout(template);
+    track("use_template", template.id);
   };
 
   const handleAddText = () => {
-    const newId = Date.now().toString();
-    setTextOverlays([
-      ...textOverlays,
+    const newId = String(Math.max(0, ...textOverlays.map((o) => Number(o.id) || 0)) + 1);
+    setTextOverlays((overlays) => [
+      ...overlays,
       {
         id: newId,
         text: t("editor.newText"),
@@ -372,17 +436,14 @@ export default function MemeEditor() {
       toast.error(t("editor.needOneLayer"));
       return;
     }
-    setTextOverlays(textOverlays.filter((t) => t.id !== id));
-    if (selectedOverlay === id) {
-      setSelectedOverlay(textOverlays[0].id);
-    }
+    const remaining = textOverlays.filter((o) => o.id !== id);
+    setTextOverlays(remaining);
+    if (selectedOverlay === id) setSelectedOverlay(remaining[0].id);
     toast.success(t("editor.layerRemoved"));
   };
 
   const updateOverlay = (id: string, updates: Partial<TextOverlay>) => {
-    setTextOverlays(
-      textOverlays.map((t) => (t.id === id ? { ...t, ...updates } : t))
-    );
+    setTextOverlays((overlays) => overlays.map((o) => (o.id === id ? { ...o, ...updates } : o)));
   };
 
   const exportPngBlob = () =>
@@ -415,12 +476,12 @@ export default function MemeEditor() {
       const blob = await exportPngBlob();
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
-      const base = customImageName?.replace(/\.[^.]+$/, "") || selectedTemplate?.name || "meme";
+      const base = blankColor ? "meme" : customImageName?.replace(/\.[^.]+$/, "") || selectedTemplate?.id || "meme";
       link.download = `${base.replace(/[^\w\-]+/g, "-").toLowerCase()}-${Date.now()}.png`;
       link.href = url;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      track("create_meme", selectedTemplate?.name);
+      track("create_meme", selectedTemplate?.id);
       toast.success(t("editor.downloaded"));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t("editor.downloadFailed"));
@@ -435,12 +496,12 @@ export default function MemeEditor() {
       const file = new File([blob], "meme.png", { type: "image/png" });
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], title: t("editor.shareTitle") });
-        track("create_meme", selectedTemplate?.name);
+        track("create_meme", selectedTemplate?.id);
         return;
       }
       if (navigator.clipboard?.write && typeof ClipboardItem !== "undefined") {
         await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-        track("create_meme", selectedTemplate?.name);
+        track("create_meme", selectedTemplate?.id);
         toast.success(t("editor.copied"));
         return;
       }
@@ -452,7 +513,7 @@ export default function MemeEditor() {
   };
 
   const handleReset = () => {
-    setTextOverlays(defaultOverlays(t("editor.topText"), t("editor.bottomText")));
+    setTextOverlays(defaultOverlays(lang, selectedTemplate));
     setSelectedOverlay("1");
     toast.success(t("editor.captionsReset"));
   };
@@ -534,9 +595,30 @@ export default function MemeEditor() {
               {customImageName ? t("editor.replace") : t("editor.upload")}
             </Button>
             <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={onFileChange} />
-            {customImageName && (
+            {customImageName && !blankColor && (
               <p className="mt-2 truncate text-xs text-muted-foreground">{t("editor.using", { name: customImageName })}</p>
             )}
+
+            <div className="mt-3 flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="flex-1"
+                onClick={() => startBlank(blankColor ?? "#FFFFFF")}
+                aria-pressed={Boolean(blankColor)}
+              >
+                <Square />
+                {t("editor.blank")}
+              </Button>
+              <input
+                type="color"
+                value={blankColor ?? "#FFFFFF"}
+                onChange={(e) => startBlank(e.target.value)}
+                aria-label={t("editor.blankHint")}
+                title={t("editor.blankHint")}
+                className="h-11 w-11 shrink-0 cursor-pointer rounded-xl border-2 border-ink bg-card p-1"
+              />
+            </div>
 
             <div className="mt-5 border-t-2 border-dashed border-ink/20 pt-5">
               <h3 className="mb-3 flex items-center gap-2 font-extrabold">
@@ -557,7 +639,7 @@ export default function MemeEditor() {
               </div>
               <div className="grid max-h-[300px] grid-cols-2 gap-3 overflow-y-auto p-1 pe-2 scrollbar-thin">
                 {memeTemplates
-                  .filter((tpl) => templateCategory === "All" || tpl.category === templateCategory)
+                  .filter((tpl) => templateCategory === "all" || tpl.category === templateCategory)
                   .map((template) => {
                     const active = !customImageName && selectedTemplate?.id === template.id;
                     return (
@@ -570,15 +652,17 @@ export default function MemeEditor() {
                         )}
                       >
                         <img
-                          src={template.url}
-                          alt={template.name}
+                          src={template.image}
+                          alt={templateName(template, lang)}
+                          loading="lazy"
                           className="h-24 w-full object-cover"
                           onError={(e) => {
-                            (e.target as HTMLImageElement).src = "https://placehold.co/300x200/fff7e6/111?text=Template";
+                            const img = e.currentTarget;
+                            if (img.src !== template.source) img.src = template.source;
                           }}
                         />
                         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent p-2">
-                          <p className="truncate text-start text-xs font-semibold text-white" dir="ltr">{template.name}</p>
+                          <p className="truncate text-start text-xs font-semibold text-white">{templateName(template, lang)}</p>
                         </div>
                       </button>
                     );
@@ -608,7 +692,16 @@ export default function MemeEditor() {
                     selectedOverlay === overlay.id ? "border-ink bg-primary" : "border-transparent bg-secondary hover:border-ink/30",
                   )}
                 >
-                  <span className="flex-1 truncate text-sm font-semibold">{overlay.text || "—"}</span>
+                  {/* Each layer is edited right here, so the text box is never off-screen. */}
+                  <input
+                    value={overlay.text}
+                    onChange={(e) => updateOverlay(overlay.id, { text: e.target.value })}
+                    onFocus={() => setSelectedOverlay(overlay.id)}
+                    placeholder={t("editor.textPlaceholder")}
+                    aria-label={t("editor.textContent")}
+                    dir="auto"
+                    className="min-w-0 flex-1 rounded-md border-0 bg-transparent px-1 py-0.5 text-sm font-semibold outline-none placeholder:text-muted-foreground focus:bg-card focus:ring-2 focus:ring-ink"
+                  />
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
@@ -625,15 +718,39 @@ export default function MemeEditor() {
           </div>
         </div>
 
-        {/* Preview */}
-        <div className="lg:sticky lg:top-24">
+        {/* Preview: first on phones, so a picked template is visible straight away */}
+        <div className="order-first lg:sticky lg:top-24 lg:order-none">
           <div className={panel}>
             <div className="mb-4 flex items-center justify-between gap-3">
               <h2 className="text-lg font-extrabold">{t("editor.preview")}</h2>
-              <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <Move className="h-3.5 w-3.5" />
-                {t("editor.dragHint")}
-              </span>
+              <div className="flex items-center gap-1">
+                <span className="me-2 hidden items-center gap-1.5 text-xs font-medium text-muted-foreground sm:flex">
+                  <Move className="h-3.5 w-3.5" />
+                  {t("editor.dragHint")}
+                </span>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-9 w-9"
+                  onClick={history.undo}
+                  disabled={!history.canUndo}
+                  aria-label={t("editor.undo")}
+                  title={`${t("editor.undo")} (Ctrl+Z)`}
+                >
+                  <Undo2 className="rtl:-scale-x-100" />
+                </Button>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-9 w-9"
+                  onClick={history.redo}
+                  disabled={!history.canRedo}
+                  aria-label={t("editor.redo")}
+                  title={`${t("editor.redo")} (Ctrl+Shift+Z)`}
+                >
+                  <Redo2 className="rtl:-scale-x-100" />
+                </Button>
+              </div>
             </div>
             <div
               className={cn(
@@ -700,6 +817,14 @@ export default function MemeEditor() {
                 <RotateCcw />
               </Button>
             </div>
+            {selectedTemplate && !customImageName && (
+              <Link
+                to={templatePath(selectedTemplate.id)}
+                className="mt-3 inline-block text-sm font-semibold text-muted-foreground underline hover:text-foreground"
+              >
+                {t("editor.templateLink")}: {templateName(selectedTemplate, lang)}
+              </Link>
+            )}
           </div>
         </div>
 
@@ -720,28 +845,6 @@ export default function MemeEditor() {
                 placeholder={t("editor.textPlaceholder")}
                 className="border-2 border-ink bg-card"
               />
-            </div>
-
-            <div className="space-y-3">
-              <span className="field-label">{t("editor.quickCaptions")}</span>
-              <div className="max-h-[200px] space-y-3 overflow-y-auto pe-1 scrollbar-thin">
-                {presets.map((group) => (
-                  <div key={group.category}>
-                    <p className="mb-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">{group.category}</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {group.phrases.map((phrase) => (
-                        <button
-                          key={phrase}
-                          onClick={() => updateOverlay(selectedOverlay, { text: phrase })}
-                          className="rounded-lg border-2 border-ink/15 bg-secondary px-2 py-1 text-xs font-medium transition-all hover:border-ink hover:bg-primary"
-                        >
-                          {phrase}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
             </div>
 
             <div className="space-y-2">
@@ -831,6 +934,27 @@ export default function MemeEditor() {
                   step={1}
                   className="py-2"
                 />
+              </div>
+            </div>
+            <div className="space-y-3">
+              <span className="field-label">{t("editor.quickCaptions")}</span>
+              <div className="space-y-3">
+                {presets.map((group) => (
+                  <div key={group.category}>
+                    <p className="mb-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">{group.category}</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {group.phrases.map((phrase) => (
+                        <button
+                          key={phrase}
+                          onClick={() => updateOverlay(selectedOverlay, { text: phrase })}
+                          className="rounded-lg border-2 border-ink/15 bg-secondary px-2 py-1 text-xs font-medium transition-all hover:border-ink hover:bg-primary"
+                        >
+                          {phrase}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           </div>

@@ -20,13 +20,32 @@ const storage = multer.diskStorage({
     cb(null, uploadDir);
   },
   filename: (req, file, cb) => {
-    // Generate unique filename: timestamp-random-originalname
+    // name-timestamp-random.ext, with the extension taken from the file type
+    // (a ".jfif" upload is saved as ".jpg") and a name that is safe in a URL.
     const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
-    const ext = path.extname(file.originalname);
-    const name = path.basename(file.originalname, ext);
+    const ext = EXTENSIONS[file.mimetype] ?? path.extname(file.originalname).toLowerCase();
+    const name =
+      path
+        .basename(file.originalname, path.extname(file.originalname))
+        .normalize("NFKC")
+        .replace(/[^\p{L}\p{N}]+/gu, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 60) || "meme";
     cb(null, `${name}-${uniqueSuffix}${ext}`);
   },
 });
+
+const EXTENSIONS: Record<string, string> = {
+  "image/jpeg": ".jpg",
+  "image/jpg": ".jpg",
+  "image/png": ".png",
+  "image/gif": ".gif",
+  "image/webp": ".webp",
+  "video/mp4": ".mp4",
+  "video/webm": ".webm",
+  "video/quicktime": ".mov",
+  "video/x-msvideo": ".avi",
+};
 
 // File filter - only allow images, videos, and gifs
 const fileFilter = (req: any, file: Express.Multer.File, cb: multer.FileFilterCallback) => {

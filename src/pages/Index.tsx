@@ -1,25 +1,65 @@
-import { useEffect, useState } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { Navigate, useParams, useSearchParams } from "react-router-dom";
 import Header from "@/components/Header";
 import Hero from "@/components/Hero";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import CategoryNav from "@/components/CategoryNav";
-import MemeGrid from "@/components/MemeGrid";
+import MemeGrid, { type MemeSort } from "@/components/MemeGrid";
+import StickerPromo from "@/components/StickerPromo";
 import Faq from "@/components/Faq";
 import Footer from "@/components/Footer";
 import { useCategories } from "@/hooks/use-categories";
 import { useI18n } from "@/i18n/I18nProvider";
-import { track } from "@/lib/activity";
+import type { TranslationKey } from "@/i18n/translations";
 import { categoryPath, seoText, useSeo } from "@/lib/seo";
+import { cn } from "@/lib/utils";
 import NotFound from "./NotFound";
+
+const SORTS: { value: MemeSort; label: TranslationKey }[] = [
+  { value: "trending", label: "feed.tabTrending" },
+  { value: "new", label: "feed.tabNew" },
+  { value: "top", label: "feed.tabTop" },
+];
+
+/** Trending / New / All-time tabs, kept in the URL (?sort=) so a view can be shared. */
+const SortTabs = ({ sort, defaultSort }: { sort: MemeSort; defaultSort: MemeSort }) => {
+  const { t } = useI18n();
+  const [params, setParams] = useSearchParams();
+  const choose = (value: MemeSort) => {
+    const next = new URLSearchParams(params);
+    if (value === defaultSort) next.delete("sort");
+    else next.set("sort", value);
+    setParams(next, { replace: true, preventScrollReset: true });
+  };
+  return (
+    <div role="tablist" aria-label={t("feed.sortLabel")} className="mb-5 flex flex-wrap gap-2">
+      {SORTS.map(({ value, label }) => (
+        <button
+          key={value}
+          role="tab"
+          aria-selected={sort === value}
+          onClick={() => choose(value)}
+          className={cn(
+            "rounded-full border-2 px-3.5 py-1.5 text-sm font-bold transition-colors",
+            sort === value ? "border-ink bg-ink text-background" : "border-ink/20 bg-card hover:border-ink",
+          )}
+        >
+          {t(label)}
+        </button>
+      ))}
+    </div>
+  );
+};
 
 /** The home page, and the listing for one category or subcategory (/memes/:categoryId/:subcategoryId?). */
 const Index = () => {
   const { t, lang, localized } = useI18n();
   const { categoryId, subcategoryId } = useParams();
   const [params] = useSearchParams();
-  const [searchQuery, setSearchQuery] = useState(params.get("q") ?? "");
   const { data: categories } = useCategories();
+
+  const defaultSort: MemeSort = categoryId ? "new" : "trending";
+  const requested = params.get("sort");
+  const sort = SORTS.some((s) => s.value === requested) ? (requested as MemeSort) : defaultSort;
 
   const category = categories?.find((c) => c.id === categoryId);
   const subcategory = category?.subcategories?.find((s) => s.id === subcategoryId);
@@ -28,40 +68,37 @@ const Index = () => {
   const categoryName = category && localized(category.name, category.nameAr);
   const subcategoryName = subcategory && localized(subcategory.name, subcategory.nameAr);
   const listingName = subcategoryName ? `${subcategoryName} – ${categoryName}` : categoryName;
-
-  useEffect(() => {
-    const q = params.get("q");
-    if (q !== null) setSearchQuery(q);
-  }, [params]);
-
-  // Report a search once the visitor stops typing
-  useEffect(() => {
-    const query = searchQuery.trim();
-    if (query.length < 2) return;
-    const timer = setTimeout(() => track("search", query), 1500);
-    return () => clearTimeout(timer);
-  }, [searchQuery]);
+  const listingCount = subcategory ? subcategory.memeCount : category?.memeCount;
 
   useSeo(
     !categoryId
       ? { page: "home", path: "/" }
       : listingName && !missing
-        ? { page: "category", path: categoryPath(categoryId, subcategoryId), vars: { name: listingName } }
+        ? {
+            page: "category",
+            path: categoryPath(categoryId, subcategoryId),
+            vars: { name: listingName },
+            // An empty listing has nothing to rank (the server sends the same tag).
+            noindex: listingCount === 0,
+          }
         : null,
   );
 
   if (missing) return <NotFound />;
+  // Searches used to live at /?q=…
+  const oldSearch = !categoryId && params.get("q");
+  if (oldSearch) return <Navigate to={`/search?q=${encodeURIComponent(oldSearch)}`} replace />;
 
   return (
     <div className="min-h-screen bg-background app-backdrop">
-      <Header searchQuery={searchQuery} onSearchChange={setSearchQuery} />
+      <Header />
 
       <main>
         {!categoryId && <Hero />}
 
-        <section id="feed" className="container mx-auto min-h-[60vh] scroll-mt-20 px-4 pb-8">
+        <section id="feed" className="container mx-auto scroll-mt-20 px-4 pb-8">
           {categoryId ? (
-            <div className="mb-4 min-h-[8.5rem] pt-8">
+            <div className="mb-4 pt-8">
               {category && (
                 <>
                   <Breadcrumbs
@@ -76,9 +113,7 @@ const Index = () => {
                     {subcategoryName ?? categoryName}
                   </h1>
                   <p className="mt-2 max-w-2xl font-medium text-muted-foreground">
-                    {searchQuery
-                      ? t("feed.resultsFor", { query: searchQuery })
-                      : seoText(lang, "category", { name: listingName }).description}
+                    {seoText(lang, "category", { name: listingName }).description}
                   </p>
                 </>
               )}
@@ -86,17 +121,17 @@ const Index = () => {
           ) : (
             <div className="mb-4">
               <h2 className="text-3xl font-extrabold tracking-tight md:text-4xl">{t("feed.trending")}</h2>
-              <p className="mt-1 text-sm font-medium text-muted-foreground">
-                {searchQuery ? t("feed.resultsFor", { query: searchQuery }) : t("feed.newest")}
-              </p>
             </div>
           )}
 
           <CategoryNav selectedCategory={categoryId} selectedSubcategory={subcategoryId} />
 
-          <MemeGrid selectedCategory={categoryId} selectedSubcategory={subcategoryId} searchQuery={searchQuery} />
+          <SortTabs sort={sort} defaultSort={defaultSort} />
+
+          <MemeGrid selectedCategory={categoryId} selectedSubcategory={subcategoryId} sort={sort} />
         </section>
 
+        {!categoryId && <StickerPromo />}
         {!categoryId && <Faq />}
       </main>
 

@@ -14,8 +14,8 @@ const Footer = () => {
   return (
     <footer className="mt-16 border-t-2 border-ink bg-ink text-background">
       <div className="container mx-auto px-4 py-14">
-        <div className="grid grid-cols-1 gap-10 md:grid-cols-4">
-          <div className="md:col-span-2">
+        <div className="grid grid-cols-2 gap-10 md:grid-cols-5">
+          <div className="col-span-2">
             <div className="mb-4 [&_.text-muted-foreground]:text-background/60">
               <Logo />
             </div>
@@ -28,21 +28,33 @@ const Footer = () => {
           <div>
             <h3 className="mb-4 text-sm font-extrabold uppercase tracking-widest text-primary">{t("footer.explore")}</h3>
             <ul className="space-y-2.5 text-sm">
-              <li><Link to="/#feed" className={linkClass}>{t("footer.trending")}</Link></li>
+              <li><Link to="/#feed" className={linkClass}>{t("footer.latest")}</Link></li>
               <li><Link to="/generator" className={linkClass}>{t("footer.generator")}</Link></li>
+              <li><Link to="/template/drake" className={linkClass}>{t("footer.templates")}</Link></li>
               <li><Link to="/stickers" className={linkClass}>{t("footer.stickerMaker")}</Link></li>
-              <li><Link to="/admin" className={linkClass}>{t("footer.uploadMeme")}</Link></li>
+              <li><Link to="/search" className={linkClass}>{t("nav.search")}</Link></li>
             </ul>
           </div>
 
           <div>
             <h3 className="mb-4 text-sm font-extrabold uppercase tracking-widest text-primary">{t("admin.tabCategories")}</h3>
             <ul className="space-y-2.5 text-sm">
-              {categories.slice(0, 6).map((c) => (
+              {categories.filter((c) => c.memeCount).map((c) => (
                 <li key={c.id}>
                   <Link to={categoryPath(c.id)} className={linkClass}>{localized(c.name, c.nameAr)}</Link>
                 </li>
               ))}
+            </ul>
+          </div>
+
+          <div>
+            <h3 className="mb-4 text-sm font-extrabold uppercase tracking-widest text-primary">{t("footer.info")}</h3>
+            <ul className="space-y-2.5 text-sm">
+              <li><Link to="/about" className={linkClass}>{t("footer.aboutPage")}</Link></li>
+              <li><Link to="/contact" className={linkClass}>{t("footer.contact")}</Link></li>
+              <li><Link to="/privacy" className={linkClass}>{t("footer.privacy")}</Link></li>
+              <li><Link to="/terms" className={linkClass}>{t("footer.terms")}</Link></li>
+              <li><Link to="/dmca" className={linkClass}>{t("footer.dmca")}</Link></li>
             </ul>
           </div>
         </div>
