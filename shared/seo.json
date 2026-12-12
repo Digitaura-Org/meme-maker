@@ -30,7 +30,65 @@
     "admin": {
       "title": "Admin | Meme Maker",
       "description": "Meme Maker administration."
-    }
+    },
+    "search": {
+      "title": "Search results for “{query}” | Meme Maker",
+      "description": "Memes and meme templates matching “{query}”."
+    },
+    "searchEmpty": {
+      "title": "Search memes and templates | Meme Maker",
+      "description": "Search memes, reactions and meme templates."
+    },
+    "template": {
+      "title": "{name} Meme Template – Make Your Own | Meme Maker",
+      "description": "Make a {name} meme: add your captions to the template, then download or share it. Free, no watermark, no sign-up."
+    },
+    "about": {
+      "title": "About Meme Maker",
+      "description": "What Meme Maker is, who runs it, and how to get in touch."
+    },
+    "privacy": {
+      "title": "Privacy Policy | Meme Maker",
+      "description": "What Meme Maker records when you visit, why, how long it is kept, and how to opt out."
+    },
+    "terms": {
+      "title": "Terms of Use | Meme Maker",
+      "description": "The rules for using Meme Maker, its meme generator and sticker maker."
+    },
+    "contact": {
+      "title": "Contact | Meme Maker",
+      "description": "How to reach the people who run Meme Maker."
+    },
+    "dmca": {
+      "title": "Copyright & Takedown Requests | Meme Maker",
+      "description": "Report a meme that uses your work or breaks the rules, and how takedown requests are handled."
+    },
+    "faq": [
+      {
+        "question": "Is Meme Maker free?",
+        "answer": "Yes. Browsing, downloading, the meme generator and the sticker maker are all free, and you don't need an account."
+      },
+      {
+        "question": "How do I make a meme?",
+        "answer": "Open the meme generator, upload a photo or pick a template, type your captions, and drag them where you want. Then download the image or share it."
+      },
+      {
+        "question": "How do I turn a photo into a WhatsApp sticker?",
+        "answer": "Open the sticker maker, upload your photo, adjust the cutout, and save it. Then add it in WhatsApp from Stickers → Create on your phone, or + → New sticker on WhatsApp Web."
+      },
+      {
+        "question": "Do the memes have a watermark?",
+        "answer": "No. The generator doesn't add a watermark to the memes you make."
+      },
+      {
+        "question": "Are my photos uploaded anywhere?",
+        "answer": "No. The meme generator and sticker maker work inside your browser, so your photos stay on your device."
+      },
+      {
+        "question": "What do you record when I visit?",
+        "answer": "Your IP address, the approximate city it points to, your browser and device type, the site you came from, the pages you open, your searches, and actions such as likes and downloads. A random ID saved in your browser links your visits. We use this to understand how the site is used, and old records are deleted automatically."
+      }
+    ]
   },
   "ar": {
     "brand": "صانع الميمز",
@@ -63,7 +121,65 @@
     "admin": {
       "title": "الإدارة | صانع الميمز",
       "description": "إدارة صانع الميمز."
-    }
+    },
+    "search": {
+      "title": "نتائج البحث عن «{query}» | صانع الميمز",
+      "description": "ميمز وقوالب ميمز تطابق «{query}»."
+    },
+    "searchEmpty": {
+      "title": "ابحث في الميمز والقوالب | صانع الميمز",
+      "description": "ابحث في الميمز وردود الأفعال وقوالب الميمز."
+    },
+    "template": {
+      "title": "قالب ميم {name} – اصنع نسختك | صانع الميمز",
+      "description": "اصنع ميم {name}: اكتب تعليقك على القالب ثم نزّله أو شاركه. مجانًا، بدون علامة مائية وبدون تسجيل."
+    },
+    "about": {
+      "title": "عن صانع الميمز",
+      "description": "ما هو صانع الميمز، ومن يديره، وكيف تتواصل معنا."
+    },
+    "privacy": {
+      "title": "سياسة الخصوصية | صانع الميمز",
+      "description": "ما الذي يسجّله صانع الميمز عند زيارتك، ولماذا، ومدة حفظه، وكيف توقف التتبع."
+    },
+    "terms": {
+      "title": "شروط الاستخدام | صانع الميمز",
+      "description": "قواعد استخدام صانع الميمز ومولّد الميمز وصانع الملصقات."
+    },
+    "contact": {
+      "title": "تواصل معنا | صانع الميمز",
+      "description": "كيف تتواصل مع القائمين على صانع الميمز."
+    },
+    "dmca": {
+      "title": "حقوق النشر وطلبات الإزالة | صانع الميمز",
+      "description": "أبلغ عن ميم يستخدم عملك أو يخالف القواعد، وتعرّف على طريقة التعامل مع طلبات الإزالة."
+    },
+    "faq": [
+      {
+        "question": "هل صانع الميمز مجاني؟",
+        "answer": "نعم. التصفح والتنزيل ومولّد الميمز وصانع الملصقات كلها مجانية، ولا تحتاج إلى حساب."
+      },
+      {
+        "question": "كيف أصنع ميم؟",
+        "answer": "افتح مولّد الميمز، ارفع صورة أو اختر قالبًا، اكتب تعليقاتك واسحبها إلى المكان الذي تريده. بعدها نزّل الصورة أو شاركها."
+      },
+      {
+        "question": "كيف أحوّل صورة إلى ستيكر واتساب؟",
+        "answer": "افتح صانع الملصقات، ارفع صورتك، اضبط القص ثم احفظها. بعدها أضفها في واتساب من الملصقات ← إنشاء على الهاتف، أو + ← ملصق جديد في واتساب ويب."
+      },
+      {
+        "question": "هل توجد علامة مائية على الميمز؟",
+        "answer": "لا. مولّد الميمز لا يضيف علامة مائية على الميمز التي تصنعها."
+      },
+      {
+        "question": "هل تُرفع صوري إلى أي مكان؟",
+        "answer": "لا. مولّد الميمز وصانع الملصقات يعملان داخل متصفحك، فتبقى صورك على جهازك."
+      },
+      {
+        "question": "ماذا تسجّلون عند زيارتي؟",
+        "answer": "عنوان IP والمدينة التقريبية التي يشير إليها، ونوع المتصفح والجهاز، والموقع الذي جئت منه، والصفحات التي تفتحها، وعمليات البحث، وإجراءات مثل الإعجاب والتنزيل. ويربط بين زياراتك معرّف عشوائي محفوظ في متصفحك. نستخدم ذلك لفهم كيفية استخدام الموقع، وتُحذف السجلات القديمة تلقائيًا."
+      }
+    ]
   },
   "es": {
     "brand": "Meme Maker",
@@ -96,7 +212,65 @@
     "admin": {
       "title": "Administración | Meme Maker",
       "description": "Administración de Meme Maker."
-    }
+    },
+    "search": {
+      "title": "Resultados para «{query}» | Meme Maker",
+      "description": "Memes y plantillas de memes que coinciden con «{query}»."
+    },
+    "searchEmpty": {
+      "title": "Buscar memes y plantillas | Meme Maker",
+      "description": "Busca memes, reacciones y plantillas de memes."
+    },
+    "template": {
+      "title": "Plantilla de meme {name} – Crea el tuyo | Meme Maker",
+      "description": "Crea un meme de {name}: añade tu texto a la plantilla y descárgalo o compártelo. Gratis, sin marca de agua ni registro."
+    },
+    "about": {
+      "title": "Acerca de Meme Maker",
+      "description": "Qué es Meme Maker, quién lo gestiona y cómo contactarnos."
+    },
+    "privacy": {
+      "title": "Política de privacidad | Meme Maker",
+      "description": "Qué registra Meme Maker cuando lo visitas, por qué, cuánto tiempo se guarda y cómo desactivarlo."
+    },
+    "terms": {
+      "title": "Condiciones de uso | Meme Maker",
+      "description": "Las normas para usar Meme Maker, su generador de memes y su creador de stickers."
+    },
+    "contact": {
+      "title": "Contacto | Meme Maker",
+      "description": "Cómo contactar con quienes gestionan Meme Maker."
+    },
+    "dmca": {
+      "title": "Derechos de autor y retiradas | Meme Maker",
+      "description": "Denuncia un meme que usa tu obra o incumple las normas, y cómo se tramitan las solicitudes de retirada."
+    },
+    "faq": [
+      {
+        "question": "¿Meme Maker es gratis?",
+        "answer": "Sí. Explorar, descargar, el generador de memes y el creador de stickers son gratis, y no necesitas una cuenta."
+      },
+      {
+        "question": "¿Cómo hago un meme?",
+        "answer": "Abre el generador de memes, sube una foto o elige una plantilla, escribe tus textos y arrástralos a su sitio. Después descarga la imagen o compártela."
+      },
+      {
+        "question": "¿Cómo convierto una foto en un sticker de WhatsApp?",
+        "answer": "Abre el creador de stickers, sube tu foto, ajusta el recorte y guárdala. Luego añádela en WhatsApp desde Stickers → Crear en el teléfono, o + → Nuevo sticker en WhatsApp Web."
+      },
+      {
+        "question": "¿Los memes llevan marca de agua?",
+        "answer": "No. El generador no añade marca de agua a los memes que haces."
+      },
+      {
+        "question": "¿Se suben mis fotos a algún sitio?",
+        "answer": "No. El generador de memes y el creador de stickers funcionan en tu navegador, así que tus fotos se quedan en tu dispositivo."
+      },
+      {
+        "question": "¿Qué se registra cuando visito el sitio?",
+        "answer": "Tu dirección IP, la ciudad aproximada que indica, el navegador y el tipo de dispositivo, el sitio desde el que llegas, las páginas que abres, tus búsquedas y acciones como «me gusta» y descargas. Un identificador aleatorio guardado en tu navegador relaciona tus visitas. Lo usamos para entender cómo se usa el sitio, y los registros antiguos se eliminan automáticamente."
+      }
+    ]
   },
   "fr": {
     "brand": "Meme Maker",
@@ -129,6 +303,64 @@
     "admin": {
       "title": "Administration | Meme Maker",
       "description": "Administration de Meme Maker."
-    }
+    },
+    "search": {
+      "title": "Résultats pour « {query} » | Meme Maker",
+      "description": "Mèmes et modèles de mèmes correspondant à « {query} »."
+    },
+    "searchEmpty": {
+      "title": "Rechercher des mèmes et modèles | Meme Maker",
+      "description": "Recherchez des mèmes, des réactions et des modèles de mèmes."
+    },
+    "template": {
+      "title": "Modèle de mème {name} – Créez le vôtre | Meme Maker",
+      "description": "Créez un mème {name} : ajoutez votre texte au modèle, puis téléchargez-le ou partagez-le. Gratuit, sans filigrane ni inscription."
+    },
+    "about": {
+      "title": "À propos de Meme Maker",
+      "description": "Ce qu'est Meme Maker, qui le gère et comment nous contacter."
+    },
+    "privacy": {
+      "title": "Politique de confidentialité | Meme Maker",
+      "description": "Ce que Meme Maker enregistre lors de votre visite, pourquoi, combien de temps et comment s'y opposer."
+    },
+    "terms": {
+      "title": "Conditions d'utilisation | Meme Maker",
+      "description": "Les règles d'utilisation de Meme Maker, de son générateur de mèmes et de son créateur de stickers."
+    },
+    "contact": {
+      "title": "Contact | Meme Maker",
+      "description": "Comment joindre l'équipe de Meme Maker."
+    },
+    "dmca": {
+      "title": "Droits d'auteur et retraits | Meme Maker",
+      "description": "Signalez un mème qui utilise votre œuvre ou enfreint les règles, et découvrez le traitement des demandes de retrait."
+    },
+    "faq": [
+      {
+        "question": "Meme Maker est-il gratuit ?",
+        "answer": "Oui. Parcourir, télécharger, le générateur de mèmes et le créateur de stickers sont gratuits, sans compte."
+      },
+      {
+        "question": "Comment créer un mème ?",
+        "answer": "Ouvrez le générateur de mèmes, importez une photo ou choisissez un modèle, écrivez vos textes et placez-les où vous voulez. Téléchargez ensuite l'image ou partagez-la."
+      },
+      {
+        "question": "Comment transformer une photo en sticker WhatsApp ?",
+        "answer": "Ouvrez le créateur de stickers, importez votre photo, ajustez la découpe et enregistrez-la. Ajoutez-la ensuite dans WhatsApp via Stickers → Créer sur téléphone, ou + → Nouveau sticker sur WhatsApp Web."
+      },
+      {
+        "question": "Les mèmes ont-ils un filigrane ?",
+        "answer": "Non. Le générateur n'ajoute pas de filigrane aux mèmes que vous créez."
+      },
+      {
+        "question": "Mes photos sont-elles envoyées quelque part ?",
+        "answer": "Non. Le générateur de mèmes et le créateur de stickers fonctionnent dans votre navigateur : vos photos restent sur votre appareil."
+      },
+      {
+        "question": "Qu'enregistrez-vous lors de ma visite ?",
+        "answer": "Votre adresse IP, la ville approximative qu'elle indique, votre navigateur et type d'appareil, le site d'où vous venez, les pages ouvertes, vos recherches et des actions comme les mentions « j'aime » et les téléchargements. Un identifiant aléatoire conservé dans votre navigateur relie vos visites. Cela nous aide à comprendre l'utilisation du site, et les anciennes données sont supprimées automatiquement."
+      }
+    ]
   }
 }

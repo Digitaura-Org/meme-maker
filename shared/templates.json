@@ -1,0 +1,139 @@
+{
+  "_comment": "Meme generator templates, shared by the site and the server (template pages, sitemap). `image` is what the site loads; scripts/fetch-templates.mjs copies each `source` into public/templates and points `image` at the copy. Caption x/y are percentages of the picture.",
+  "templates": [
+    {
+      "id": "drake",
+      "name": "Drake Hotline Bling",
+      "nameAr": "دريك",
+      "category": "classic",
+      "keywords": ["drake", "hotline bling", "no yes", "prefer", "دريك"],
+      "source": "https://i.imgflip.com/30b1gx.jpg",
+      "image": "https://i.imgflip.com/30b1gx.jpg",
+      "captions": [
+        { "x": 75, "y": 25, "color": "#000000", "strokeWidth": 0, "fontSize": 34 },
+        { "x": 75, "y": 75, "color": "#000000", "strokeWidth": 0, "fontSize": 34 }
+      ]
+    },
+    {
+      "id": "distracted-boyfriend",
+      "name": "Distracted Boyfriend",
+      "nameAr": "الحبيب المشتت",
+      "category": "classic",
+      "keywords": ["distracted", "boyfriend", "girlfriend", "looking back", "الحبيب"],
+      "source": "https://i.imgflip.com/1ur9b0.jpg",
+      "image": "https://i.imgflip.com/1ur9b0.jpg",
+      "captions": [
+        { "x": 25, "y": 65, "fontSize": 30 },
+        { "x": 57, "y": 40, "fontSize": 30 },
+        { "x": 82, "y": 55, "fontSize": 30 }
+      ]
+    },
+    {
+      "id": "two-buttons",
+      "name": "Two Buttons",
+      "nameAr": "الزرّين",
+      "category": "classic",
+      "keywords": ["two buttons", "choice", "sweating", "dilemma", "زرين"],
+      "source": "https://i.imgflip.com/1g8my4.jpg",
+      "image": "https://i.imgflip.com/1g8my4.jpg",
+      "captions": [
+        { "x": 30, "y": 13, "fontSize": 24, "color": "#000000", "strokeWidth": 0 },
+        { "x": 63, "y": 9, "fontSize": 24, "color": "#000000", "strokeWidth": 0 },
+        { "x": 50, "y": 88, "fontSize": 36 }
+      ]
+    },
+    {
+      "id": "change-my-mind",
+      "name": "Change My Mind",
+      "nameAr": "غيّر رأيي",
+      "category": "classic",
+      "keywords": ["change my mind", "sign", "debate", "غير رأيي"],
+      "source": "https://i.imgflip.com/24y43o.jpg",
+      "image": "https://i.imgflip.com/24y43o.jpg",
+      "captions": [{ "x": 64, "y": 72, "fontSize": 28, "color": "#000000", "strokeWidth": 0 }]
+    },
+    {
+      "id": "expanding-brain",
+      "name": "Expanding Brain",
+      "nameAr": "العقل المتطور",
+      "category": "classic",
+      "keywords": ["expanding brain", "galaxy brain", "levels", "smart", "العقل"],
+      "source": "https://i.imgflip.com/1jwhww.jpg",
+      "image": "https://i.imgflip.com/1jwhww.jpg",
+      "captions": [
+        { "x": 25, "y": 12, "fontSize": 30, "color": "#000000", "strokeWidth": 0 },
+        { "x": 25, "y": 37, "fontSize": 30, "color": "#000000", "strokeWidth": 0 },
+        { "x": 25, "y": 62, "fontSize": 30, "color": "#000000", "strokeWidth": 0 },
+        { "x": 25, "y": 87, "fontSize": 30, "color": "#000000", "strokeWidth": 0 }
+      ]
+    },
+    {
+      "id": "buff-doge-vs-cheems",
+      "name": "Buff Doge vs Cheems",
+      "nameAr": "الكلب القوي ضد تشيمز",
+      "category": "modern",
+      "keywords": ["doge", "cheems", "buff", "then vs now", "strong", "تشيمز"],
+      "source": "https://i.imgflip.com/43a45p.png",
+      "image": "https://i.imgflip.com/43a45p.png",
+      "captions": [
+        { "x": 27, "y": 12, "fontSize": 34 },
+        { "x": 75, "y": 12, "fontSize": 34 }
+      ]
+    },
+    {
+      "id": "woman-yelling-at-cat",
+      "name": "Woman Yelling at a Cat",
+      "nameAr": "امرأة تصرخ في قطة",
+      "category": "modern",
+      "keywords": ["woman yelling", "cat", "table", "argument", "قطة"],
+      "source": "https://i.imgflip.com/345v97.jpg",
+      "image": "https://i.imgflip.com/345v97.jpg",
+      "captions": [
+        { "x": 25, "y": 12, "fontSize": 34 },
+        { "x": 75, "y": 12, "fontSize": 34 }
+      ]
+    },
+    {
+      "id": "this-is-fine",
+      "name": "This Is Fine",
+      "nameAr": "كل شيء تمام",
+      "category": "modern",
+      "keywords": ["this is fine", "fire", "dog", "everything is fine", "تمام"],
+      "source": "https://i.imgflip.com/wxica.jpg",
+      "image": "https://i.imgflip.com/wxica.jpg",
+      "captions": [
+        { "x": 50, "y": 12, "fontSize": 36 },
+        { "x": 50, "y": 88, "fontSize": 36 }
+      ]
+    },
+    {
+      "id": "grus-plan",
+      "name": "Gru's Plan",
+      "nameAr": "خطة جرو",
+      "category": "classic",
+      "keywords": ["gru", "plan", "board", "presentation", "despicable", "خطة"],
+      "source": "https://i.imgflip.com/26jxvz.jpg",
+      "image": "https://i.imgflip.com/26jxvz.jpg",
+      "captions": [
+        { "x": 37, "y": 22, "fontSize": 22, "color": "#000000", "strokeWidth": 0 },
+        { "x": 87, "y": 22, "fontSize": 22, "color": "#000000", "strokeWidth": 0 },
+        { "x": 37, "y": 72, "fontSize": 22, "color": "#000000", "strokeWidth": 0 },
+        { "x": 87, "y": 72, "fontSize": 22, "color": "#000000", "strokeWidth": 0 }
+      ]
+    },
+    {
+      "id": "is-this-a-pigeon",
+      "name": "Is This a Pigeon?",
+      "nameAr": "هل هذه حمامة؟",
+      "category": "classic",
+      "keywords": ["pigeon", "butterfly", "is this", "anime", "حمامة"],
+      "source": "https://i.imgflip.com/1o00in.jpg",
+      "image": "https://i.imgflip.com/1o00in.jpg",
+      "captions": [
+        { "x": 30, "y": 30, "fontSize": 34 },
+        { "x": 75, "y": 22, "fontSize": 34 },
+        { "x": 50, "y": 88, "fontSize": 38 }
+      ]
+    }
+  ]
+}

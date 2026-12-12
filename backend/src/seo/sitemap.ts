@@ -1,6 +1,6 @@
 import db from "../db/database.js";
 import type { Category, Subcategory } from "../types/index.js";
-import { LANGS, absolute, categoryPath, escapeHtml, memeImage, memePath, withLang } from "./common.js";
+import { LANGS, LEGAL_PAGES, absolute, categoryPath, escapeHtml, memeImage, memePath, templatePath, templates, withLang } from "./common.js";
 
 const MAX_MEMES = 10000; // x 4 languages stays under the 50,000 URL limit
 
@@ -12,6 +12,8 @@ export async function renderSitemap(origin: string) {
     { path: "/", lastmod: day(memes[0]?.created_at) },
     { path: "/generator" },
     { path: "/stickers" },
+    ...templates.map((t) => ({ path: templatePath(t.id), image: t.image })),
+    ...LEGAL_PAGES.map((key) => ({ path: `/${key}` })),
   ];
 
   // Memes are newest first, so the first match is when a listing last gained one.

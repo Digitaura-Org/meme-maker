@@ -2,6 +2,7 @@ import express from "express";
 import db from "../db/database.js";
 import { CreateCategoryDto, UpdateCategoryDto, CreateSubcategoryDto, UpdateSubcategoryDto } from "../types/index.js";
 import { authenticateToken } from "../middleware/auth.js";
+import { slugify } from "../lib/slug.js";
 
 const router = express.Router();
 
@@ -39,7 +40,7 @@ router.get("/:id", async (req, res) => {
 // Create a new category (requires auth)
 router.post("/", authenticateToken, async (req, res) => {
   try {
-    const data: CreateCategoryDto = req.body;
+    const data: CreateCategoryDto = { ...req.body, id: slugify(String(req.body?.id ?? "")) };
 
     if (!data.id || !data.name || !data.nameAr || !data.icon) {
       return res.status(400).json({ error: "Missing required fields" });
@@ -102,7 +103,7 @@ router.get("/:categoryId/subcategories", async (req, res) => {
 // Create a subcategory (requires auth)
 router.post("/:categoryId/subcategories", authenticateToken, async (req, res) => {
   try {
-    const data: CreateSubcategoryDto = req.body;
+    const data: CreateSubcategoryDto = { ...req.body, id: slugify(String(req.body?.id ?? "")) };
     data.category_id = req.params.categoryId;
 
     if (!data.id || !data.name || !data.nameAr) {

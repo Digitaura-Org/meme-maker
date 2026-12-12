@@ -16,6 +16,25 @@ export type VisitorAction =
   | "create_sticker";
 
 const STORAGE_KEY = "meme_maker_visitor";
+const CHOICE_KEY = "meme_maker_tracking";
+
+/** "on", "off" (the visitor asked not to be logged) or null (hasn't chosen yet). */
+export function getTrackingChoice(): "on" | "off" | null {
+  try {
+    const value = localStorage.getItem(CHOICE_KEY);
+    return value === "on" || value === "off" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setTrackingChoice(choice: "on" | "off") {
+  try {
+    localStorage.setItem(CHOICE_KEY, choice);
+  } catch {
+    // storage blocked: the notice comes back next visit
+  }
+}
 let visitorId: string | undefined;
 
 function randomId() {
@@ -42,6 +61,7 @@ export function getVisitorId() {
 
 /** Reports an action to the visitor log. Never throws and never delays the visitor. */
 export function track(action: VisitorAction, detail?: string, extra?: { referrer?: string; lang?: string }) {
+  if (getTrackingChoice() === "off") return;
   fetch(`${API_BASE_URL}/activity`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

@@ -4,7 +4,8 @@ import { Download, Heart, Wand2 } from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import Breadcrumbs from "@/components/Breadcrumbs";
-import { MemeColumns } from "@/components/MemeGrid";
+import MemeCard from "@/components/MemeCard";
+import ReportDialog from "@/components/ReportForm";
 import { Button } from "@/components/ui/button";
 import { useCategories } from "@/hooks/use-categories";
 import { useMemeActions } from "@/hooks/use-meme-actions";
@@ -18,7 +19,7 @@ const RELATED_COUNT = 10;
 
 const MemeDetails = ({ meme }: { meme: Meme }) => {
   const { t, localized, formatNumber } = useI18n();
-  const { title, fileUrl, liked, likes, downloads, toggleLike, actions } = useMemeActions(meme);
+  const { title, fileUrl, liked, likes, downloads, toggleLike, actions, shareTargets } = useMemeActions(meme);
   const { data: categories, isPending } = useCategories();
   const category = categories?.find((c) => c.id === meme.category_id);
   const categoryName = category && localized(category.name, category.nameAr);
@@ -33,7 +34,8 @@ const MemeDetails = ({ meme }: { meme: Meme }) => {
 
   return (
     <>
-      <Breadcrumbs items={[...(category ? [{ label: categoryName, to: categoryPath(category.id) }] : []), { label: title }]} />
+      {/* The title is the h1 below, so the trail stops at the category. */}
+      {category && <Breadcrumbs items={[{ label: categoryName, to: categoryPath(category.id) }]} />}
 
       <article className="grid items-start gap-8 lg:grid-cols-[1.4fr_1fr]">
         <div className="brut overflow-hidden bg-secondary">
@@ -79,15 +81,30 @@ const MemeDetails = ({ meme }: { meme: Meme }) => {
             ))}
           </div>
 
-          <div className="brut mt-8 p-6">
-            <h2 className="text-xl font-extrabold">{t("meme.makeOwn")}</h2>
-            <p className="mb-4 mt-1 text-sm text-muted-foreground">{t("meme.makeOwnText")}</p>
-            <Button variant="pink" asChild>
+          <div className="mt-6">
+            <p className="field-label mb-2">{t("meme.shareOn")}</p>
+            <div className="flex flex-wrap gap-2">
+              {shareTargets.map(({ name, icon: Icon, onClick }) => (
+                <Button key={name} variant="outline" size="sm" onClick={onClick}>
+                  <Icon />
+                  {name}
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-dashed border-ink/25 p-4">
+            <p className="text-sm font-semibold">{t("meme.makeOwnText")}</p>
+            <Button variant="pink" size="sm" asChild>
               <Link to="/generator">
                 <Wand2 />
                 {t("nav.createMeme")}
               </Link>
             </Button>
+          </div>
+
+          <div className="mt-6">
+            <ReportDialog memeId={meme.id} />
           </div>
         </div>
       </article>
@@ -95,7 +112,11 @@ const MemeDetails = ({ meme }: { meme: Meme }) => {
       {related.length > 0 && (
         <section className="mt-14">
           <h2 className="mb-5 text-2xl font-extrabold tracking-tight md:text-3xl">{t("meme.related")}</h2>
-          <MemeColumns memes={related} />
+          <div className="grid grid-cols-2 items-start gap-4 sm:grid-cols-3 lg:grid-cols-5">
+            {related.map((m) => (
+              <MemeCard key={m.id} meme={m} />
+            ))}
+          </div>
         </section>
       )}
     </>
@@ -112,7 +133,7 @@ const MemePage = () => {
   return (
     <div className="min-h-screen bg-background app-backdrop">
       <Header />
-      <main className="container mx-auto min-h-[60vh] px-4 py-8">
+      <main className="container mx-auto px-4 py-8">
         {meme ? (
           <MemeDetails key={meme.id} meme={meme} />
         ) : isError ? (

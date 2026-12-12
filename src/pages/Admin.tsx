@@ -19,6 +19,7 @@ import SubcategoriesPage from "@/components/admin/SubcategoriesPage";
 import MemesPage from "@/components/admin/MemesPage";
 import TemplatesPage from "@/components/admin/TemplatesPage";
 import VisitorsPage from "@/components/admin/VisitorsPage";
+import ReportsPage from "@/components/admin/ReportsPage";
 
 const LoginScreen = ({ onLogin }: { onLogin: () => void }) => {
   const { t } = useI18n();
@@ -131,6 +132,7 @@ const Admin = () => {
           <Route path="memes" element={<MemesPage />} />
           <Route path="templates" element={<TemplatesPage />} />
           <Route path="visitors" element={<VisitorsPage />} />
+          <Route path="reports" element={<ReportsPage />} />
           <Route path="*" element={<Navigate to="/admin" replace />} />
         </Routes>
       </AdminLayout>

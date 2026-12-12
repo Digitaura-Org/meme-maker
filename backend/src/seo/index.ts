@@ -12,6 +12,7 @@ import { DEFAULT_LANG, DIST, LANGS } from "./common.js";
 import { renderHtml } from "./html.js";
 import { resolvePage } from "./pages.js";
 import { renderSitemap } from "./sitemap.js";
+import { slugify } from "../lib/slug.js";
 
 const router = express.Router();
 
@@ -50,6 +51,21 @@ router.get("*", async (req, res, next) => {
     template = await fs.promises.readFile(path.join(DIST, "index.html"), "utf8");
   } catch {
     return next(); // frontend not built (local development uses Vite)
+  }
+
+  // Old category links such as /memes/cinema/arabic%20movies moved to clean IDs (db/mysql.ts).
+  const listing = req.path.match(/^\/memes\/([^/]+)(?:\/([^/]+))?\/?$/);
+  if (listing) {
+    try {
+      const [cat, sub] = [listing[1], listing[2]].map((p) => p && decodeURIComponent(p));
+      if (slugify(cat) !== cat || (sub && slugify(sub) !== sub)) {
+        const query = req.originalUrl.slice(req.path.length);
+        const target = `/memes/${encodeURIComponent(slugify(cat))}${sub ? `/${encodeURIComponent(slugify(sub))}` : ""}`;
+        return res.redirect(301, target + query);
+      }
+    } catch {
+      // malformed %-encoding: falls through to a 404
+    }
   }
 
   const requested = String(req.query.lang ?? "");

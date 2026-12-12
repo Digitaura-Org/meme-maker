@@ -235,29 +235,59 @@ const StickerMaker = () => {
     return () => audio.removeEventListener("timeupdate", stopAtEnd);
   }, [audioUrl, clipStart, clipLength]);
 
-  const loadImage = (file: File) => {
-    if (!file.type.startsWith("image/")) {
+  const imageLoadId = useRef(0);
+  const imageUrlRef = useRef<string | null>(null);
+
+  // The picture's blob URL stays alive while it is on screen: revoking it straight after
+  // loading let the browser fail to read the picture again later, which showed
+  // "That image could not be opened" for a photo that had opened.
+  useEffect(() => () => {
+    if (imageUrlRef.current) URL.revokeObjectURL(imageUrlRef.current);
+  }, []);
+
+  const loadImage = async (file: File) => {
+    // Some pickers send photos without a type; let the browser try to read them anyway.
+    if (file.type && !file.type.startsWith("image/")) {
       toast.error(t("sticker.chooseImage"));
       return;
     }
+    // Only the newest file may report back, so a repeated or slow earlier load can't override it.
+    const loadId = ++imageLoadId.current;
     const url = URL.createObjectURL(file);
-    const next = new Image();
-    next.onload = () => {
-      setImage(next);
-      setImageName(file.name);
-      track("open_photo"); // only that it happened: the photo and its name stay private
-      setZoom(1);
-      setPan({ x: 0, y: 0 });
-      setGalleryFile(null);
-      setWebpFile(null);
-      setClipFile(null);
+    let next: HTMLImageElement | null = new Image();
+    try {
+      const img = next;
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = reject;
+        img.src = url;
+      });
+      // Decode now so the first paint has the pixels; some browsers reject this for big
+      // pictures that still draw fine, so a failure here is not an error.
+      await img.decode().catch(() => undefined);
+    } catch (error) {
+      next = null;
+      console.error("Could not open image", file.type, file.size, error);
+    }
+    if (loadId !== imageLoadId.current) {
       URL.revokeObjectURL(url);
-    };
-    next.onerror = () => {
+      return;
+    }
+    if (!next) {
       URL.revokeObjectURL(url);
       toast.error(t("sticker.imageFailed"));
-    };
-    next.src = url;
+      return;
+    }
+    if (imageUrlRef.current) URL.revokeObjectURL(imageUrlRef.current);
+    imageUrlRef.current = url;
+    setImage(next);
+    setImageName(file.name);
+    track("open_photo"); // only that it happened: the photo and its name stay private
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+    setGalleryFile(null);
+    setWebpFile(null);
+    setClipFile(null);
   };
 
   const loadAudio = async (file: File) => {
@@ -286,7 +316,7 @@ const StickerMaker = () => {
     const file = event.dataTransfer.files?.[0];
     if (!file) return;
     if (file.type.startsWith("audio/")) void loadAudio(file);
-    else loadImage(file);
+    else void loadImage(file);
   };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
@@ -588,7 +618,7 @@ const StickerMaker = () => {
                 className="hidden"
                 onChange={(event) => {
                   const file = event.target.files?.[0];
-                  if (file) loadImage(file);
+                  if (file) void loadImage(file);
                   event.target.value = "";
                 }}
               />

@@ -2,34 +2,41 @@ import express from "express";
 import db from "../db/database.js";
 import { CreateMemeDto, UpdateMemeDto } from "../types/index.js";
 import { randomUUID } from "crypto";
-import { authenticateToken } from "../middleware/auth.js";
-import { upload, getFileType, uploadDir } from "../middleware/upload.js";
-import path from "path";
+import { z } from "zod";
+import { authenticateToken, isAdmin } from "../middleware/auth.js";
+import { upload, getFileType } from "../middleware/upload.js";
+import { makeThumbnail, removeUpload } from "../lib/media.js";
+import { rateLimit } from "../lib/rate-limit.js";
 
 const router = express.Router();
 
-// Get all memes with optional filters
+const PAGE_SIZE = 30;
+const MAX_PAGE = 100;
+
+const listSchema = z.object({
+  category: z.string().max(255).optional(),
+  subcategory: z.string().max(255).optional(),
+  search: z.string().max(100).optional(),
+  sort: z.enum(["new", "top", "trending"]).optional(),
+  limit: z.coerce.number().int().min(1).optional(),
+  offset: z.coerce.number().int().min(0).max(100_000).optional(),
+});
+
+// Get memes, a page at a time (limit and offset). Admins may ask for everything.
 router.get("/", async (req, res) => {
+  const query = listSchema.safeParse(req.query);
+  if (!query.success) return res.status(400).json({ error: "Invalid filters" });
+  const { limit, ...filters } = query.data;
   try {
-    console.log("GET /api/memes - Fetching memes");
-    const { category, subcategory, search, limit, offset } = req.query;
-
     const memes = await db.getMemes({
-      category: category as string,
-      subcategory: subcategory as string,
-      search: search as string,
-      limit: limit ? parseInt(limit as string) : undefined,
-      offset: offset ? parseInt(offset as string) : undefined,
+      ...filters,
+      search: filters.search?.trim() || undefined,
+      limit: isAdmin(req) && !limit ? undefined : Math.min(limit ?? PAGE_SIZE, MAX_PAGE),
     });
-
-    console.log(`Found ${memes.length} memes`);
     res.json(memes);
   } catch (error: any) {
     console.error("Error fetching memes:", error);
-    res.status(500).json({ 
-      error: "Failed to fetch memes",
-      details: error?.message || "Unknown error"
-    });
+    res.status(500).json({ error: "Failed to fetch memes" });
   }
 });
 
@@ -63,12 +70,7 @@ router.post("/", authenticateToken, upload.single("file"), async (req, res) => {
     if (file) {
       fileUrl = `/uploads/${file.filename}`;
       fileType = getFileType(file.mimetype);
-      
-      // For videos, we might want to generate a thumbnail later
-      // For now, use the same file as thumbnail if it's an image/gif
-      if (fileType === "image" || fileType === "gif") {
-        thumbnail = fileUrl;
-      }
+      if (fileType !== "video") thumbnail = (await makeThumbnail(file.filename)) ?? fileUrl;
     }
 
     if (!fileType || !data.title || !data.titleAr || !fileUrl || !data.category_id) {
@@ -130,10 +132,7 @@ router.put("/:id", authenticateToken, upload.single("file"), async (req, res) =>
     if (file) {
       updates.url = `/uploads/${file.filename}`;
       updates.type = getFileType(file.mimetype);
-      
-      if (updates.type === "image" || updates.type === "gif") {
-        updates.thumbnail = updates.url;
-      }
+      if (updates.type !== "video") updates.thumbnail = (await makeThumbnail(file.filename)) ?? updates.url;
     }
 
     // Clean up subcategory_id if it's "none"
@@ -184,16 +183,9 @@ router.delete("/:id", authenticateToken, async (req, res) => {
       return res.status(404).json({ error: "Meme not found" });
     }
 
-    // Delete associated file if it's in uploads directory
-    if (meme && meme.url.startsWith("/uploads/")) {
-      const fs = await import("fs");
-      const filePath = path.join(uploadDir, path.basename(meme.url));
-      try {
-        fs.unlinkSync(filePath);
-      } catch (unlinkError) {
-        console.error("Failed to delete file:", unlinkError);
-      }
-    }
+    // Delete its files if they were uploaded here
+    removeUpload(meme?.url);
+    if (meme?.thumbnail !== meme?.url) removeUpload(meme?.thumbnail);
 
     res.status(204).send();
   } catch (error) {
@@ -201,34 +193,28 @@ router.delete("/:id", authenticateToken, async (req, res) => {
   }
 });
 
-// Increment likes
-router.post("/:id/like", async (req, res) => {
-  try {
-    const meme = await db.incrementLikes(req.params.id);
+// Likes and downloads count once per visitor (the random ID from src/lib/activity.ts),
+// and each address gets a limited number per window, so the numbers can't be pumped.
+const reactionSchema = z.object({ visitorId: z.string().uuid() });
+const reactionLimit = rateLimit(60, 10 * 60_000);
 
-    if (!meme) {
-      return res.status(404).json({ error: "Meme not found" });
+const react =
+  (action: (id: string, visitorId: string) => Promise<unknown>): express.RequestHandler =>
+  async (req, res) => {
+    const body = reactionSchema.safeParse(req.body);
+    if (!body.success) return res.status(400).json({ error: "visitorId is required" });
+    try {
+      const meme = await action(req.params.id, body.data.visitorId);
+      if (!meme) return res.status(404).json({ error: "Meme not found" });
+      res.json(meme);
+    } catch (error) {
+      console.error("Failed to record reaction:", error);
+      res.status(500).json({ error: "Failed to save" });
     }
+  };
 
-    res.json(meme);
-  } catch (error) {
-    res.status(500).json({ error: "Failed to like meme" });
-  }
-});
-
-// Increment downloads
-router.post("/:id/download", async (req, res) => {
-  try {
-    const meme = await db.incrementDownloads(req.params.id);
-
-    if (!meme) {
-      return res.status(404).json({ error: "Meme not found" });
-    }
-
-    res.json(meme);
-  } catch (error) {
-    res.status(500).json({ error: "Failed to increment download count" });
-  }
-});
+router.post("/:id/like", reactionLimit, react((id, visitor) => db.addReaction(id, "like", visitor)));
+router.delete("/:id/like", reactionLimit, react((id, visitor) => db.removeLike(id, visitor)));
+router.post("/:id/download", reactionLimit, react((id, visitor) => db.addReaction(id, "download", visitor)));
 
 export default router;

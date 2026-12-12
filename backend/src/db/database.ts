@@ -3,22 +3,28 @@ import { Category, Subcategory, Meme, MemeTemplate } from "../types/index.js";
 
 class DatabaseManager {
 	// Categories
+	/** Every category with its subcategories, and how many memes each holds (memeCount). */
 	async getCategories(): Promise<Category[]> {
-		const [categories] = await pool.query<any[]>(
-			"SELECT * FROM categories ORDER BY created_at ASC"
-		) as [any[], any];
+		const [[categories], [subcategories], [counts]] = await Promise.all([
+			pool.query("SELECT * FROM categories ORDER BY created_at ASC"),
+			pool.query("SELECT * FROM subcategories ORDER BY created_at ASC"),
+			pool.query("SELECT category_id, subcategory_id, COUNT(*) AS n FROM memes GROUP BY category_id, subcategory_id"),
+		]) as [any[], any][];
 
-		const categoriesWithSubcategories = await Promise.all(
-			categories.map(async (category) => {
-				const [subcategories] = await pool.query<any[]>(
-					"SELECT * FROM subcategories WHERE category_id = ? ORDER BY created_at ASC",
-					[category.id]
-				) as [any[], any];
-				return { ...category, subcategories };
-			})
-		);
+		const byCategory = new Map<string, number>();
+		const bySubcategory = new Map<string, number>();
+		for (const row of counts) {
+			byCategory.set(row.category_id, (byCategory.get(row.category_id) ?? 0) + Number(row.n));
+			if (row.subcategory_id) bySubcategory.set(row.subcategory_id, Number(row.n));
+		}
 
-		return categoriesWithSubcategories;
+		return categories.map((category) => ({
+			...category,
+			memeCount: byCategory.get(category.id) ?? 0,
+			subcategories: subcategories
+				.filter((sub) => sub.category_id === category.id)
+				.map((sub) => ({ ...sub, memeCount: bySubcategory.get(sub.id) ?? 0 })),
+		}));
 	}
 
 	async getCategoryById(id: string): Promise<Category | undefined> {
@@ -143,42 +149,65 @@ class DatabaseManager {
 	}
 
 	// Memes
+	/**
+	 * sort: "new" (default), "top" (all-time likes and downloads) or "trending"
+	 * (likes, downloads and page views from the last 7 days).
+	 */
 	async getMemes(filters?: {
 		category?: string;
 		subcategory?: string;
 		search?: string;
+		sort?: "new" | "top" | "trending";
 		limit?: number;
 		offset?: number;
 	}): Promise<Meme[]> {
-		let query = "SELECT * FROM memes WHERE 1=1";
+		let query = "SELECT m.* FROM memes m";
 		const params: any[] = [];
 
+		if (filters?.sort === "trending") {
+			query += `
+			LEFT JOIN (
+				SELECT meme_id, SUM(IF(kind = 'like', 3, 2)) AS score FROM meme_reactions
+				WHERE created_at >= NOW() - INTERVAL 7 DAY GROUP BY meme_id
+			) r ON r.meme_id = m.id
+			LEFT JOIN (
+				SELECT SUBSTRING(path, 7) AS meme_id, COUNT(DISTINCT visitor_id) AS views FROM visitor_events
+				WHERE action = 'page_view' AND path LIKE '/meme/%' AND created_at >= NOW() - INTERVAL 7 DAY GROUP BY path
+			) v ON v.meme_id = m.id`;
+		}
+		query += " WHERE 1=1";
+
 		if (filters?.category && filters.category !== "all") {
-			query += " AND category_id = ?";
+			query += " AND m.category_id = ?";
 			params.push(filters.category);
 		}
 
 		if (filters?.subcategory) {
-			query += " AND subcategory_id = ?";
+			query += " AND m.subcategory_id = ?";
 			params.push(filters.subcategory);
 		}
 
 		if (filters?.search) {
-			query += " AND (title LIKE ? OR titleAr LIKE ?)";
-			const searchTerm = `%${filters.search}%`;
+			query += " AND (m.title LIKE ? OR m.titleAr LIKE ?)";
+			const searchTerm = `%${filters.search.replace(/[\\%_]/g, "\\$&")}%`;
 			params.push(searchTerm, searchTerm);
 		}
 
-		query += " ORDER BY created_at DESC";
+		if (filters?.sort === "trending") {
+			query += " ORDER BY COALESCE(r.score, 0) + COALESCE(v.views, 0) DESC, m.created_at DESC";
+		} else if (filters?.sort === "top") {
+			query += " ORDER BY m.likes + m.downloads DESC, m.created_at DESC";
+		} else {
+			query += " ORDER BY m.created_at DESC";
+		}
 
 		if (filters?.limit) {
 			query += " LIMIT ?";
 			params.push(filters.limit);
-		}
-
-		if (filters?.offset) {
-			query += " OFFSET ?";
-			params.push(filters.offset);
+			if (filters.offset) {
+				query += " OFFSET ?";
+				params.push(filters.offset);
+			}
 		}
 
 		const [rows] = await pool.query<any[]>(query, params) as [any[], any];
@@ -267,13 +296,33 @@ class DatabaseManager {
 		return result.affectedRows > 0;
 	}
 
-	async incrementLikes(id: string): Promise<Meme | undefined> {
-		await pool.query("UPDATE memes SET likes = likes + 1 WHERE id = ?", [id]);
+	/**
+	 * Counts a like or download once per visitor. Returns the meme, or undefined if it
+	 * doesn't exist. Repeating the request leaves the counter as it is.
+	 */
+	async addReaction(id: string, kind: "like" | "download", visitorId: string): Promise<Meme | undefined> {
+		const meme = await this.getMemeById(id);
+		if (!meme) return undefined;
+		const [result] = await pool.query<any>(
+			"INSERT IGNORE INTO meme_reactions (meme_id, kind, visitor_id) VALUES (?, ?, ?)",
+			[id, kind, visitorId]
+		) as [any, any];
+		if (result.affectedRows > 0) {
+			const column = kind === "like" ? "likes" : "downloads";
+			await pool.query(`UPDATE memes SET ${column} = ${column} + 1 WHERE id = ?`, [id]);
+		}
 		return this.getMemeById(id);
 	}
 
-	async incrementDownloads(id: string): Promise<Meme | undefined> {
-		await pool.query("UPDATE memes SET downloads = downloads + 1 WHERE id = ?", [id]);
+	/** Takes back a like. Only one this visitor gave can be taken back. */
+	async removeLike(id: string, visitorId: string): Promise<Meme | undefined> {
+		const [result] = await pool.query<any>(
+			"DELETE FROM meme_reactions WHERE meme_id = ? AND kind = 'like' AND visitor_id = ?",
+			[id, visitorId]
+		) as [any, any];
+		if (result.affectedRows > 0) {
+			await pool.query("UPDATE memes SET likes = GREATEST(likes - 1, 0) WHERE id = ?", [id]);
+		}
 		return this.getMemeById(id);
 	}
 

@@ -1,15 +1,44 @@
 import { useState } from "react";
-import { Copy, Download, MessageCircle, Share2 } from "lucide-react";
+import { Copy, Download, MessageCircle, Send, Share2 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { useI18n } from "@/i18n/I18nProvider";
 import { track } from "@/lib/activity";
 import { getFileUrl, memesApi, type Meme } from "@/lib/api";
 import { memePath, pageUrl } from "@/lib/seo";
 
+const LIKED_KEY = "meme_maker_liked";
+
+/** IDs of memes this browser has liked, so the heart stays filled on the next visit. */
+function likedIds(): string[] {
+  try {
+    return JSON.parse(localStorage.getItem(LIKED_KEY) ?? "[]");
+  } catch {
+    return [];
+  }
+}
+
+function rememberLike(id: string, liked: boolean) {
+  try {
+    const ids = likedIds().filter((x) => x !== id);
+    if (liked) ids.push(id);
+    localStorage.setItem(LIKED_KEY, JSON.stringify(ids.slice(-500)));
+  } catch {
+    // storage blocked: the like still counts on the server
+  }
+}
+
+/** File extension for a download, from the stored file name. */
+function extensionOf(meme: Meme) {
+  const ext = meme.url.split("?")[0].split(".").pop()?.toLowerCase();
+  if (ext === "jfif" || ext === "jpeg") return "jpg";
+  if (ext && /^[a-z0-9]{2,4}$/.test(ext)) return ext;
+  return meme.type === "video" ? "mp4" : meme.type === "gif" ? "gif" : "jpg";
+}
+
 /** Like, download and share behaviour for one meme. */
 export function useMemeActions(meme: Meme) {
   const { t, lang, localized } = useI18n();
-  const [liked, setLiked] = useState(false);
+  const [liked, setLiked] = useState(() => likedIds().includes(meme.id));
   const [likes, setLikes] = useState(meme.likes);
   const [downloads, setDownloads] = useState(meme.downloads);
 
@@ -29,8 +58,7 @@ export function useMemeActions(meme: Meme) {
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      const ext = meme.type === "video" ? "mp4" : meme.type === "gif" ? "gif" : "png";
-      a.download = `${meme.title}.${ext}`;
+      a.download = `${meme.title.replace(/[\\/:*?"<>|]+/g, " ").trim() || "meme"}.${extensionOf(meme)}`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -68,20 +96,33 @@ export function useMemeActions(meme: Meme) {
   };
 
   const toggleLike = async () => {
-    if (liked) {
-      setLiked(false);
-      setLikes((n) => n - 1);
-      return;
-    }
+    const next = !liked;
+    setLiked(next);
+    rememberLike(meme.id, next);
     try {
-      const updatedMeme = await memesApi.like(meme.id);
+      const updatedMeme = await memesApi.like(meme.id, !next);
       setLikes(updatedMeme.likes);
-      setLiked(true);
-      track("like", meme.id);
+      if (next) track("like", meme.id);
     } catch (error) {
       console.error("Like error:", error);
+      setLiked(!next);
+      rememberLike(meme.id, !next);
     }
   };
+
+  const shareText = encodeURIComponent(title);
+  const shareLink = encodeURIComponent(shareUrl);
+  const openShare = (url: string) => {
+    track("share", meme.id);
+    window.open(url, "_blank", "noopener,noreferrer");
+  };
+
+  /** The share row on the meme page (WhatsApp already has its own button). */
+  const shareTargets = [
+    { name: "Telegram", icon: Send, onClick: () => openShare(`https://t.me/share/url?url=${shareLink}&text=${shareText}`) },
+    { name: "X", icon: Share2, onClick: () => openShare(`https://twitter.com/intent/tweet?url=${shareLink}&text=${shareText}`) },
+    { name: "Facebook", icon: Share2, onClick: () => openShare(`https://www.facebook.com/sharer/sharer.php?u=${shareLink}`) },
+  ];
 
   const actions = [
     { icon: Download, label: t("card.download"), onClick: download },
@@ -90,5 +131,5 @@ export function useMemeActions(meme: Meme) {
     { icon: MessageCircle, label: t("card.whatsapp"), onClick: shareWhatsApp },
   ];
 
-  return { title, fileUrl, liked, likes, downloads, toggleLike, actions };
+  return { title, fileUrl, liked, likes, downloads, toggleLike, actions, shareTargets };
 }

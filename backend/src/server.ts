@@ -8,6 +8,8 @@ import memesRouter from "./routes/memes.js";
 import templatesRouter from "./routes/templates.js";
 import authRouter from "./routes/auth.js";
 import activityRouter from "./routes/activity.js";
+import reportsRouter from "./routes/reports.js";
+import { backfillMedia } from "./lib/media.js";
 import { startActivityCleanup } from "./activity/store.js";
 import seoRouter from "./seo/index.js";
 import { initializeDatabase } from "./db/mysql.js";
@@ -26,16 +28,37 @@ const PORT = Number(process.env.PORT) || 3017;
 // Only trusting local proxies means visitors can't fake it.
 app.set("trust proxy", "loopback");
 
-// Middleware
-app.use(cors({
-  origin: "*", // Allow all origins in development
-  credentials: true
-}));
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+// The site and its API share one address, so other sites get no CORS access.
+// Add extra origins (comma separated) in CORS_ORIGINS; local Vite is allowed outside production.
+const allowedOrigins = new Set(
+  [
+    process.env.SITE_URL,
+    ...(process.env.CORS_ORIGINS ?? "").split(","),
+    ...(process.env.NODE_ENV === "production" ? [] : ["http://localhost:8080", "http://localhost:5173"]),
+  ]
+    .map((origin) => origin?.trim().replace(/\/+$/, ""))
+    .filter(Boolean) as string[],
+);
+app.use(cors({ origin: (origin, done) => done(null, !origin || allowedOrigins.has(origin)) }));
+
+// No other site may frame these pages (clickjacking), and browsers mustn't guess file types.
+app.disable("x-powered-by");
+app.use((req, res, next) => {
+  res.set({
+    "X-Frame-Options": "DENY",
+    "Content-Security-Policy": "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+  });
+  next();
+});
+
+app.use(express.json({ limit: "100kb" }));
+app.use(express.urlencoded({ extended: true, limit: "100kb" }));
 
 // Serve uploaded files
 app.use("/uploads", express.static(path.join(__dirname, "../uploads"), {
+  maxAge: "30d", // file names are unique, so a file never changes
   setHeaders: (res, file) => {
     // Express doesn't know .jfif (JPEG), and link previews ignore files without an image type
     if (/\.jfif$/i.test(file)) res.setHeader("Content-Type", "image/jpeg");
@@ -45,26 +68,14 @@ app.use("/uploads", express.static(path.join(__dirname, "../uploads"), {
 // Public pages with SEO tags, sitemap.xml and robots.txt (skips /api and /uploads)
 app.use(seoRouter);
 
-// Request logging middleware
+// Request logging (headers are left out: they carry the admin token)
 app.use((req, res, next) => {
   console.log(`${new Date().toISOString()} - ${req.method} ${req.path}`);
-  console.log("Headers:", JSON.stringify(req.headers, null, 2));
   next();
 });
 
-// Health check (before routes to ensure it's always accessible)
 app.get("/api/health", (req, res) => {
-  res.json({ status: "ok", message: "Meme Maker API is running", timestamp: new Date().toISOString() });
-});
-
-// Test endpoint - no auth required
-app.get("/api/test", (req, res) => {
-  res.json({ 
-    message: "Test endpoint working - no authentication required",
-    method: req.method,
-    path: req.path,
-    timestamp: new Date().toISOString()
-  });
+  res.json({ status: "ok", timestamp: new Date().toISOString() });
 });
 
 // Auth routes (public)
@@ -75,22 +86,11 @@ app.use("/api/categories", categoriesRouter);
 app.use("/api/memes", memesRouter);
 app.use("/api/templates", templatesRouter);
 app.use("/api/activity", activityRouter); // POST is public, the rest needs the admin token
+app.use("/api/reports", reportsRouter); // POST is public, the rest needs the admin token
 
-// Catch-all for unmatched API routes (Express 4-safe; no "/api/*" glob)
+// Unknown API routes: a plain 404, without listing the routes that do exist
 app.use("/api", (req, res) => {
-  console.log(`⚠️  Unmatched API route: ${req.method} ${req.path}`);
-  res.status(404).json({
-    error: "Route not found",
-    method: req.method,
-    path: req.originalUrl,
-    availableRoutes: [
-      "GET /api/health",
-      "GET /api/test",
-      "GET /api/categories",
-      "GET /api/memes",
-      "GET /api/templates",
-    ],
-  });
+  res.status(404).json({ error: "Route not found" });
 });
 
 // Initialize database with sample data if empty
@@ -160,6 +160,8 @@ app.listen(PORT, "0.0.0.0", async () => {
     await initializeDatabase();
     await initializeSampleData();
     startActivityCleanup();
+    // Thumbnails for memes uploaded before they existed; runs in the background.
+    backfillMedia().catch((error) => console.error("Media backfill failed:", error));
   } catch (error) {
     console.error("❌ Failed to initialize database:", error);
   }

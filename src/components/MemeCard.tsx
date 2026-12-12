@@ -31,7 +31,8 @@ const MemeCard = ({ meme }: MemeCardProps) => {
         ) : (
           <Link to={memePath(meme.id)} tabIndex={-1}>
             <img
-              src={getFileUrl(meme.type === "video" ? meme.thumbnail || meme.url : meme.url)}
+              // The small WebP preview when the server made one, else the original
+              src={getFileUrl(meme.thumbnail || meme.url)}
               alt={title}
               loading="lazy"
               className={cn("block min-h-[140px] w-full object-cover", meme.type === "sticker" && "object-contain p-4")}
@@ -81,7 +82,7 @@ const MemeCard = ({ meme }: MemeCardProps) => {
 
       <div className="flex items-start justify-between gap-2 p-3">
         <div className="min-w-0">
-          <h3 className="truncate text-sm font-bold">
+          <h3 className="line-clamp-2 text-sm font-bold [overflow-wrap:anywhere]" title={title}>
             <Link to={memePath(meme.id)} className="hover:underline">
               {title}
             </Link>
