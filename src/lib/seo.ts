@@ -2,9 +2,10 @@ import { useEffect } from "react";
 import copy from "../../shared/seo.json";
 import { useI18n } from "@/i18n/I18nProvider";
 import type { Lang } from "@/i18n/translations";
+import type { Meme } from "@/lib/api";
 
 export type SeoPage =
-  | "home" | "generator" | "stickers" | "category" | "meme" | "notFound" | "admin"
+  | "home" | "generator" | "stickers" | "category" | "meme" | "untitledMeme" | "notFound" | "admin"
   | "search" | "searchEmpty" | "template" | "about" | "privacy" | "terms" | "contact" | "dmca";
 
 export const categoryPath = (categoryId: string, subcategoryId?: string | null) =>
@@ -22,6 +23,14 @@ export function seoText(lang: Lang, page: SeoPage, vars: Record<string, string> 
   const fill = (text: string) => text.replace(/\{(\w+)\}/g, (match, key) => vars[key] ?? match);
   return { title: fill(copy[lang][page].title), description: fill(copy[lang][page].description) };
 }
+
+/** The title the site may show for a meme, or "" if it has none or hides it. Matches backend/src/seo/common.ts. */
+export const visibleTitle = (lang: Lang, meme: Meme) =>
+  meme.showTitle === false ? "" : (lang === "ar" && meme.titleAr.trim()) || meme.title || meme.titleAr;
+
+/** What to call a meme without a visible title in alt text, tabs and shared links. */
+export const untitledName = (lang: Lang, categoryName = copy[lang].brand) =>
+  copy[lang].untitledMeme.name.replace("{name}", categoryName);
 
 function headElement(selector: string, create: () => HTMLElement) {
   const existing = document.head.querySelector<HTMLElement>(selector);

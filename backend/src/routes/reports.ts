@@ -48,7 +48,7 @@ router.get("/", async (req, res) => {
   try {
     const [rows] = await pool.query(
       `SELECT r.id, r.meme_id AS memeId, r.reason, r.message, r.email, r.url, r.ip, r.status,
-         UNIX_TIMESTAMP(r.created_at) * 1000 AS time, m.title AS memeTitle
+         UNIX_TIMESTAMP(r.created_at) * 1000 AS time, COALESCE(NULLIF(m.title, ''), NULLIF(m.titleAr, '')) AS memeTitle
        FROM reports r LEFT JOIN memes m ON m.id = r.meme_id
        ORDER BY r.status = 'open' DESC, r.created_at DESC LIMIT 500`,
     );

@@ -67,6 +67,7 @@ export async function initializeDatabase() {
         type ENUM('image', 'video', 'sticker', 'gif') NOT NULL,
         title VARCHAR(255) NOT NULL,
         titleAr VARCHAR(255) NOT NULL,
+        showTitle TINYINT(1) NOT NULL DEFAULT 1,
         url VARCHAR(500) NOT NULL,
         thumbnail VARCHAR(500),
         category_id VARCHAR(255) NOT NULL,
@@ -81,6 +82,12 @@ export async function initializeDatabase() {
         INDEX idx_subcategory (subcategory_id)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
+
+    // Databases created before memes could hide their title
+    const [showTitle] = (await pool.query("SHOW COLUMNS FROM memes LIKE 'showTitle'")) as [any[], any];
+    if (showTitle.length === 0) {
+      await pool.query("ALTER TABLE memes ADD COLUMN showTitle TINYINT(1) NOT NULL DEFAULT 1 AFTER titleAr");
+    }
 
     await pool.query(`
       CREATE TABLE IF NOT EXISTS templates (

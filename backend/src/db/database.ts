@@ -1,6 +1,9 @@
 import pool from "./mysql.js";
 import { Category, Subcategory, Meme, MemeTemplate } from "../types/index.js";
 
+/** MySQL stores showTitle as 0 or 1. */
+const toMeme = (row: any): Meme => ({ ...row, showTitle: Boolean(row.showTitle) });
+
 class DatabaseManager {
 	// Categories
 	/** Every category with its subcategories, and how many memes each holds (memeCount). */
@@ -211,7 +214,7 @@ class DatabaseManager {
 		}
 
 		const [rows] = await pool.query<any[]>(query, params) as [any[], any];
-		return rows;
+		return rows.map(toMeme);
 	}
 
 	async getMemeById(id: string): Promise<Meme | undefined> {
@@ -219,18 +222,19 @@ class DatabaseManager {
 			"SELECT * FROM memes WHERE id = ?",
 			[id]
 		) as [any[], any];
-		return rows[0];
+		return rows[0] && toMeme(rows[0]);
 	}
 
 	async createMeme(meme: Meme): Promise<Meme> {
 		await pool.query(
-			`INSERT INTO memes (id, type, title, titleAr, url, thumbnail, category_id, subcategory_id, likes, downloads)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			`INSERT INTO memes (id, type, title, titleAr, showTitle, url, thumbnail, category_id, subcategory_id, likes, downloads)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			[
 				meme.id,
 				meme.type,
 				meme.title,
 				meme.titleAr,
+				meme.showTitle ?? true,
 				meme.url,
 				meme.thumbnail || null,
 				meme.category_id,
@@ -259,6 +263,10 @@ class DatabaseManager {
 		if (updates.titleAr !== undefined) {
 			fields.push("titleAr = ?");
 			values.push(updates.titleAr);
+		}
+		if (updates.showTitle !== undefined) {
+			fields.push("showTitle = ?");
+			values.push(updates.showTitle);
 		}
 		if (updates.url !== undefined) {
 			fields.push("url = ?");

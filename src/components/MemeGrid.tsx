@@ -16,7 +16,7 @@ interface MemeGridProps {
 }
 
 const PAGE_SIZE = 30;
-const GRID = "columns-2 gap-4 sm:columns-3 lg:columns-4 xl:columns-5 [&>*]:mb-4 [&>*]:break-inside-avoid";
+const GRID = "grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5";
 
 export const MemeColumns = ({ memes }: { memes: Meme[] }) => (
   <div className={GRID}>
@@ -51,8 +51,8 @@ const MemeGrid = ({ selectedCategory, selectedSubcategory, searchQuery, sort = "
   if (isPending) {
     return (
       <div className={GRID}>
-        {[220, 280, 200, 260, 240].map((h, i) => (
-          <div key={i} className="animate-pulse rounded-2xl border-2 border-ink/10 bg-secondary" style={{ height: h }} />
+        {Array.from({ length: 10 }, (_, i) => (
+          <div key={i} className="aspect-[4/5] animate-pulse rounded-2xl border-2 border-ink/10 bg-secondary" />
         ))}
       </div>
     );

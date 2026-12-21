@@ -23,8 +23,11 @@ export interface Subcategory {
 export interface Meme {
   id: string;
   type: "image" | "video" | "sticker" | "gif";
+  /** May be empty, like titleAr */
   title: string;
   titleAr: string;
+  /** Whether the site shows the title (default true) */
+  showTitle?: boolean;
   url: string;
   thumbnail?: string;
   category_id: string;
@@ -63,8 +66,9 @@ export interface UpdateSubcategoryDto {
 export interface CreateMemeDto {
   id?: string;
   type: "image" | "video" | "sticker" | "gif";
-  title: string;
-  titleAr: string;
+  title?: string;
+  titleAr?: string;
+  showTitle?: boolean;
   url: string;
   thumbnail?: string;
   category_id: string;
@@ -77,6 +81,7 @@ export interface UpdateMemeDto {
   type?: "image" | "video" | "sticker" | "gif";
   title?: string;
   titleAr?: string;
+  showTitle?: boolean;
   url?: string;
   thumbnail?: string;
   category_id?: string;

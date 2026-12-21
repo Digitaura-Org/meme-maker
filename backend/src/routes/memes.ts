@@ -55,6 +55,9 @@ router.get("/:id", async (req, res) => {
   }
 });
 
+/** Uploads arrive as form data, where true and false are strings. */
+const toBoolean = (value: unknown) => value === true || value === "true";
+
 // Create a new meme (requires auth) - supports file upload or URL
 router.post("/", authenticateToken, upload.single("file"), async (req, res) => {
   try {
@@ -73,7 +76,7 @@ router.post("/", authenticateToken, upload.single("file"), async (req, res) => {
       if (fileType !== "video") thumbnail = (await makeThumbnail(file.filename)) ?? fileUrl;
     }
 
-    if (!fileType || !data.title || !data.titleAr || !fileUrl || !data.category_id) {
+    if (!fileType || !fileUrl || !data.category_id) {
       // Clean up uploaded file if validation fails
       if (file) {
         const fs = await import("fs");
@@ -86,8 +89,9 @@ router.post("/", authenticateToken, upload.single("file"), async (req, res) => {
     const meme: any = {
       id: memeId,
       type: fileType,
-      title: data.title,
-      titleAr: data.titleAr,
+      title: data.title?.trim() || "",
+      titleAr: data.titleAr?.trim() || "",
+      showTitle: data.showTitle === undefined || toBoolean(data.showTitle),
       url: fileUrl,
       thumbnail: thumbnail || undefined,
       category_id: data.category_id,
@@ -127,6 +131,7 @@ router.put("/:id", authenticateToken, upload.single("file"), async (req, res) =>
     const file = req.file;
     const data = req.body;
     const updates: any = { ...data };
+    if (data.showTitle !== undefined) updates.showTitle = toBoolean(data.showTitle);
 
     // If file is uploaded, update URL and type
     if (file) {
