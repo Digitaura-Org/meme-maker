@@ -91,7 +91,7 @@ function useDescribe() {
 
   const memeTitle = (id: string) => {
     const meme = memes.find((m) => m.id === id);
-    return meme ? localized(meme.title, meme.titleAr) : id;
+    return meme ? localized(meme.title, meme.titleAr) || meme.titleAr || t("admin.untitled") : id;
   };
 
   const country = (code: string) => {

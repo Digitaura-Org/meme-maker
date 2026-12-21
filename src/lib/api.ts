@@ -69,8 +69,11 @@ export interface Subcategory {
 export interface Meme {
   id: string;
   type: "image" | "video" | "sticker" | "gif";
+  /** May be empty, like titleAr */
   title: string;
   titleAr: string;
+  /** Whether the site shows the title */
+  showTitle: boolean;
   url: string;
   thumbnail?: string;
   category_id: string;
@@ -167,6 +170,7 @@ export const memesApi = {
     formData.append("type", meme.type);
     formData.append("title", meme.title);
     formData.append("titleAr", meme.titleAr);
+    formData.append("showTitle", String(meme.showTitle));
     if (meme.url && !meme.file) {
       formData.append("url", meme.url);
     }

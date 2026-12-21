@@ -2,6 +2,8 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Download, Heart } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { memesApi, getFileUrl, type Meme } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nProvider";
@@ -36,6 +38,7 @@ interface MemeForm {
   type: MemeType;
   title: string;
   titleAr: string;
+  showTitle: boolean;
   category_id: string;
   subcategory_id: string;
   source: "file" | "url";
@@ -47,6 +50,7 @@ const EMPTY: MemeForm = {
   type: "image",
   title: "",
   titleAr: "",
+  showTitle: true,
   category_id: "",
   subcategory_id: "",
   source: "file",
@@ -97,6 +101,7 @@ const MemesPage = () => {
       type: meme.type,
       title: meme.title,
       titleAr: meme.titleAr,
+      showTitle: meme.showTitle,
       category_id: meme.category_id,
       subcategory_id: meme.subcategory_id ?? "",
       source: isUpload ? "file" : "url",
@@ -125,8 +130,9 @@ const MemesPage = () => {
     try {
       const base = {
         type: form.type,
-        title: form.title,
-        titleAr: form.titleAr,
+        title: form.title.trim(),
+        titleAr: form.titleAr.trim(),
+        showTitle: form.showTitle,
         category_id: form.category_id,
       };
       if (editing) {
@@ -158,7 +164,7 @@ const MemesPage = () => {
 
   const remove = (meme: Meme) =>
     confirm({
-      name: meme.title,
+      name: meme.title || meme.titleAr || t("admin.untitled"),
       action: async () => {
         try {
           await memesApi.delete(meme.id);
@@ -231,11 +237,16 @@ const MemesPage = () => {
                 <a href={getFileUrl(meme.url)} target="_blank" rel="noreferrer" className="flex items-center gap-3">
                   <MemeThumb meme={meme} />
                   <div className="min-w-0 max-w-[260px]">
-                    <p className="truncate font-bold">{meme.title}</p>
-                    {meme.titleAr && meme.titleAr !== meme.title && (
+                    <p className={cn("truncate font-bold", !meme.title && !meme.titleAr && "text-muted-foreground")}>
+                      {meme.title || meme.titleAr || t("admin.untitled")}
+                    </p>
+                    {meme.title && meme.titleAr && meme.titleAr !== meme.title && (
                       <p className="truncate text-xs text-muted-foreground" dir="rtl">
                         {meme.titleAr}
                       </p>
+                    )}
+                    {!meme.showTitle && (meme.title || meme.titleAr) && (
+                      <p className="text-xs font-semibold text-muted-foreground">{t("admin.titleHidden")}</p>
                     )}
                   </div>
                 </a>
@@ -290,12 +301,22 @@ const MemesPage = () => {
           </div>
         )}
 
-        <Field label={t("admin.titleEn")} htmlFor="meme-title">
-          <Input id="meme-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder={t("admin.titlePh")} required className={inputClass} />
+        <Field label={`${t("admin.titleEn")} ${t("admin.optional")}`} htmlFor="meme-title">
+          <Input id="meme-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder={t("admin.titlePh")} className={inputClass} />
         </Field>
-        <Field label={t("admin.titleAr")} htmlFor="meme-titleAr" hint={t("admin.nameArHint")}>
-          <Input id="meme-titleAr" dir="rtl" value={form.titleAr} onChange={(e) => setForm({ ...form, titleAr: e.target.value })} required className={inputClass} />
+        <Field label={`${t("admin.titleAr")} ${t("admin.optional")}`} htmlFor="meme-titleAr" hint={t("admin.nameArHint")}>
+          <Input id="meme-titleAr" dir="rtl" value={form.titleAr} onChange={(e) => setForm({ ...form, titleAr: e.target.value })} className={inputClass} />
         </Field>
+        <div className="flex items-center justify-between gap-4 rounded-xl border-2 border-ink/20 p-3">
+          <div>
+            <Label htmlFor="meme-showTitle" className="font-semibold">
+              {t("admin.showTitle")}
+            </Label>
+            <p className="text-xs text-muted-foreground">{t("admin.showTitleHint")}</p>
+          </div>
+          {/* ltr: the switch's thumb slides to a fixed side */}
+          <Switch id="meme-showTitle" dir="ltr" checked={form.showTitle} onCheckedChange={(showTitle) => setForm({ ...form, showTitle })} />
+        </div>
 
         <CategoryPicker
           categoryId={form.category_id}

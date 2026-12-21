@@ -19,7 +19,7 @@ const RELATED_COUNT = 10;
 
 const MemeDetails = ({ meme }: { meme: Meme }) => {
   const { t, localized, formatNumber } = useI18n();
-  const { title, fileUrl, liked, likes, downloads, toggleLike, actions, shareTargets } = useMemeActions(meme);
+  const { title, shownTitle, fileUrl, liked, likes, downloads, toggleLike, actions, shareTargets } = useMemeActions(meme);
   const { data: categories, isPending } = useCategories();
   const category = categories?.find((c) => c.id === meme.category_id);
   const categoryName = category && localized(category.name, category.nameAr);
@@ -30,7 +30,7 @@ const MemeDetails = ({ meme }: { meme: Meme }) => {
   });
   const related = sameCategory.filter((m) => m.id !== meme.id).slice(0, RELATED_COUNT);
 
-  useSeo(isPending ? null : { page: "meme", path: memePath(meme.id), vars: { title, name: categoryName ?? t("brand.name") } });
+  useSeo(isPending ? null : { page: shownTitle ? "meme" : "untitledMeme", path: memePath(meme.id), vars: { title, name: categoryName ?? t("brand.name") } });
 
   return (
     <>
@@ -53,8 +53,9 @@ const MemeDetails = ({ meme }: { meme: Meme }) => {
         </div>
 
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight [overflow-wrap:anywhere] md:text-4xl">{title}</h1>
-          <div className="mt-4 flex items-center gap-4 text-sm font-semibold text-muted-foreground">
+          {/* Without a visible title the heading is only for screen readers. */}
+          <h1 className={shownTitle ? "mb-4 text-3xl font-extrabold tracking-tight [overflow-wrap:anywhere] md:text-4xl" : "sr-only"}>{title}</h1>
+          <div className="flex items-center gap-4 text-sm font-semibold text-muted-foreground">
             <button
               onClick={toggleLike}
               aria-pressed={liked}
@@ -112,7 +113,7 @@ const MemeDetails = ({ meme }: { meme: Meme }) => {
       {related.length > 0 && (
         <section className="mt-14">
           <h2 className="mb-5 text-2xl font-extrabold tracking-tight md:text-3xl">{t("meme.related")}</h2>
-          <div className="grid grid-cols-2 items-start gap-4 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
             {related.map((m) => (
               <MemeCard key={m.id} meme={m} />
             ))}

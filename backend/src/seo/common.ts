@@ -12,8 +12,11 @@ export const LEGAL_PAGES = ["about", "privacy", "terms", "contact", "dmca"] as c
 export type LegalPage = (typeof LEGAL_PAGES)[number];
 type PageKey =
   | "home" | "generator" | "stickers" | "category" | "meme" | "notFound" | "admin"
-  | "search" | "searchEmpty" | "template" | LegalPage;
-type LangCopy = { brand: string; locale: string; dir: string; faq: { question: string; answer: string }[] } & Record<PageKey, Text>;
+  | "search" | "searchEmpty" | "template" | "untitledMeme" | LegalPage;
+type LangCopy = { brand: string; locale: string; dir: string; faq: { question: string; answer: string }[] } & Record<PageKey, Text> & {
+  /** Stands in for the title of a meme that has none, or hides it */
+  untitledMeme: { name: string };
+};
 
 /** Titles, descriptions and the FAQ, shared with the frontend. */
 export const copy: Record<string, LangCopy> = JSON.parse(fs.readFileSync(path.join(ROOT, "shared/seo.json"), "utf8"));
@@ -49,6 +52,10 @@ export const escapeHtml = (value: string) =>
 
 export const localized = (lang: string, name: string, nameAr?: string | null) =>
   lang === "ar" && nameAr?.trim() ? nameAr : name;
+
+/** The title the site may show for a meme, or "" if it has none or hides it. Matches src/lib/seo.ts. */
+export const visibleTitle = (lang: string, meme: Meme) =>
+  meme.showTitle === false ? "" : localized(lang, meme.title, meme.titleAr) || meme.titleAr;
 
 /** English lives at the plain URL; other languages add ?lang=. Matches src/lib/seo.ts. */
 export const withLang = (pathname: string, lang: string) =>

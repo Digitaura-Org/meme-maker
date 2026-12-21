@@ -11,6 +11,7 @@ import {
   memePath,
   templatePath,
   templates,
+  visibleTitle,
   withLang,
   type LegalPage,
   type Page,
@@ -21,8 +22,12 @@ const fill = (text: string, vars: Record<string, string>) =>
 
 const toolName = (lang: string, key: "generator" | "stickers") => copy[lang][key].title.split(" | ")[0];
 
-const memeLinks = (memes: Meme[], lang: string) =>
-  memes.map((m) => ({ href: withLang(memePath(m.id), lang), text: localized(lang, m.title, m.titleAr) }));
+/** What to call a meme in links and tags; one without a visible title is named after its category. */
+const memeName = (meme: Meme, lang: string, categoryName = copy[lang].brand) =>
+  visibleTitle(lang, meme) || fill(copy[lang].untitledMeme.name, { name: categoryName });
+
+const memeLinks = (memes: Meme[], lang: string, categoryName: (meme: Meme) => string | undefined) =>
+  memes.map((m) => ({ href: withLang(memePath(m.id), lang), text: memeName(m, lang, categoryName(m)) }));
 
 const schema = (type: string, fields: object) => ({ "@context": "https://schema.org", "@type": type, ...fields });
 
@@ -47,7 +52,10 @@ async function homePage(origin: string, lang: string): Promise<Page> {
     links: [
       ...(["generator", "stickers"] as const).map((key) => ({ href: withLang(`/${key}`, lang), text: toolName(lang, key) })),
       ...categories.map((c) => ({ href: withLang(categoryPath(c.id), lang), text: localized(lang, c.name, c.nameAr) })),
-      ...memeLinks(memes, lang),
+      ...memeLinks(memes, lang, (m) => {
+        const category = categories.find((c) => c.id === m.category_id);
+        return category && localized(lang, category.name, category.nameAr);
+      }),
     ],
     jsonLd: [
       schema("WebSite", {
@@ -152,7 +160,7 @@ async function categoryPage(origin: string, lang: string, categoryId: string, su
         href: withLang(categoryPath(category.id, s.id), lang),
         text: localized(lang, s.name, s.nameAr),
       })),
-      ...memeLinks(memes, lang),
+      ...memeLinks(memes, lang, () => categoryName),
     ],
     jsonLd: [
       breadcrumbs(origin, lang, [
@@ -170,9 +178,10 @@ async function memePage(origin: string, lang: string, id: string): Promise<Page 
   const sameCategory = await db.getMemes({ category: meme.category_id, limit: 11 });
   const related = sameCategory.filter((m) => m.id !== meme.id).slice(0, 10);
 
-  const title = localized(lang, meme.title, meme.titleAr);
   const name = category ? localized(lang, category.name, category.nameAr) : copy[lang].brand;
-  const description = fill(copy[lang].meme.description, { title, name });
+  const title = memeName(meme, lang, name);
+  const text = copy[lang][visibleTitle(lang, meme) ? "meme" : "untitledMeme"];
+  const description = fill(text.description, { title, name });
   const image = memeImage(meme);
   const media = {
     name: title,
@@ -193,14 +202,14 @@ async function memePage(origin: string, lang: string, id: string): Promise<Page 
 
   return {
     path: memePath(meme.id),
-    title: fill(copy[lang].meme.title, { title }),
+    title: fill(text.title, { title, name }),
     description,
     heading: title,
     image,
     ogType: "article",
     links: [
       ...(category ? [{ href: withLang(categoryPath(category.id), lang), text: name }] : []),
-      ...memeLinks(related, lang),
+      ...memeLinks(related, lang, () => name),
     ],
     jsonLd,
   };

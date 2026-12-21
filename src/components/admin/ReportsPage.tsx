@@ -65,7 +65,7 @@ const ReportsPage = () => {
               <p className="mt-2 text-sm">
                 {report.memeId ? (
                   <Link to={memePath(report.memeId)} target="_blank" className="inline-flex items-center gap-1 font-semibold underline">
-                    {report.memeTitle ?? report.memeId}
+                    {report.memeTitle || report.memeId}
                     <ExternalLink className="h-3.5 w-3.5" />
                   </Link>
                 ) : report.url ? (

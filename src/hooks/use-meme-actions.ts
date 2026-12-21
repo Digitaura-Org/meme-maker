@@ -4,7 +4,8 @@ import { toast } from "@/hooks/use-toast";
 import { useI18n } from "@/i18n/I18nProvider";
 import { track } from "@/lib/activity";
 import { getFileUrl, memesApi, type Meme } from "@/lib/api";
-import { memePath, pageUrl } from "@/lib/seo";
+import { memePath, pageUrl, untitledName, visibleTitle } from "@/lib/seo";
+import { useCategories } from "@/hooks/use-categories";
 
 const LIKED_KEY = "meme_maker_liked";
 
@@ -42,7 +43,12 @@ export function useMemeActions(meme: Meme) {
   const [likes, setLikes] = useState(meme.likes);
   const [downloads, setDownloads] = useState(meme.downloads);
 
-  const title = localized(meme.title, meme.titleAr);
+  const { data: categories } = useCategories();
+  const category = categories?.find((c) => c.id === meme.category_id);
+  /** What the page may show; "" when the meme has no title or hides it */
+  const shownTitle = visibleTitle(lang, meme);
+  /** Never empty: for alt text, the browser tab and shared links */
+  const title = shownTitle || untitledName(lang, category && localized(category.name, category.nameAr));
   const fileUrl = getFileUrl(meme.url);
   // Share the meme's page, not the bare file: chats then show its title and picture.
   const shareUrl = pageUrl(memePath(meme.id), lang);
@@ -58,7 +64,7 @@ export function useMemeActions(meme: Meme) {
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${meme.title.replace(/[\\/:*?"<>|]+/g, " ").trim() || "meme"}.${extensionOf(meme)}`;
+      a.download = `${(shownTitle && (meme.title || meme.titleAr)).replace(/[\\/:*?"<>|]+/g, " ").trim() || "meme"}.${extensionOf(meme)}`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -131,5 +137,5 @@ export function useMemeActions(meme: Meme) {
     { icon: MessageCircle, label: t("card.whatsapp"), onClick: shareWhatsApp },
   ];
 
-  return { title, fileUrl, liked, likes, downloads, toggleLike, actions, shareTargets };
+  return { title, shownTitle, fileUrl, liked, likes, downloads, toggleLike, actions, shareTargets };
 }

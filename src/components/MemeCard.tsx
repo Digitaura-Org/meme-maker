@@ -19,24 +19,42 @@ const TYPE_BADGE = {
 
 const MemeCard = ({ meme }: MemeCardProps) => {
   const { t, formatNumber } = useI18n();
-  const { title, fileUrl, liked, likes, downloads, toggleLike, actions } = useMemeActions(meme);
+  const { title, shownTitle, fileUrl, liked, likes, downloads, toggleLike, actions } = useMemeActions(meme);
   const [isPlaying, setIsPlaying] = useState(false);
+  // The small WebP preview when the server made one, else the original
+  const preview = meme.thumbnail || meme.url;
   const badge = meme.type in TYPE_BADGE ? TYPE_BADGE[meme.type as keyof typeof TYPE_BADGE] : null;
 
   return (
     <article className="group overflow-hidden rounded-2xl border-2 border-ink bg-card shadow-brut transition-all duration-200 hover:-translate-y-1 hover:shadow-brut-lg">
-      <div className="relative overflow-hidden border-b-2 border-ink bg-secondary">
+      {/* Every card has the same square picture area and footer height, whatever the meme's shape or title. */}
+      <div className="relative aspect-square overflow-hidden border-b-2 border-ink bg-secondary">
         {meme.type === "video" && isPlaying ? (
-          <video src={fileUrl} className="block w-full" controls autoPlay onEnded={() => setIsPlaying(false)} />
+          <video src={fileUrl} className="h-full w-full bg-ink object-contain" controls autoPlay onEnded={() => setIsPlaying(false)} />
         ) : (
-          <Link to={memePath(meme.id)} tabIndex={-1}>
-            <img
-              // The small WebP preview when the server made one, else the original
-              src={getFileUrl(meme.thumbnail || meme.url)}
-              alt={title}
-              loading="lazy"
-              className={cn("block min-h-[140px] w-full object-cover", meme.type === "sticker" && "object-contain p-4")}
-            />
+          <Link to={memePath(meme.id)} tabIndex={-1} className="block h-full">
+            {meme.type === "video" && !meme.thumbnail ? (
+              <video src={fileUrl} muted playsInline preload="metadata" aria-label={title} className="h-full w-full object-contain" />
+            ) : (
+              <>
+                {/* The whole meme stays visible, so no caption is cut off; a blurred copy fills the rest. */}
+                {meme.type !== "sticker" && (
+                  <img
+                    src={getFileUrl(preview)}
+                    alt=""
+                    aria-hidden
+                    loading="lazy"
+                    className="absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-xl"
+                  />
+                )}
+                <img
+                  src={getFileUrl(preview)}
+                  alt={title}
+                  loading="lazy"
+                  className={cn("relative h-full w-full object-contain", meme.type === "sticker" && "p-4")}
+                />
+              </>
+            )}
           </Link>
         )}
 
@@ -80,14 +98,14 @@ const MemeCard = ({ meme }: MemeCardProps) => {
         )}
       </div>
 
-      <div className="flex items-start justify-between gap-2 p-3">
+      <div className="flex h-[5.5rem] items-center justify-between gap-2 p-3">
         <div className="min-w-0">
-          <h3 className="line-clamp-2 text-sm font-bold [overflow-wrap:anywhere]" title={title}>
+          <h3 className={shownTitle ? "mb-1 line-clamp-2 text-sm font-bold [overflow-wrap:anywhere]" : "sr-only"} title={shownTitle || undefined}>
             <Link to={memePath(meme.id)} className="hover:underline">
               {title}
             </Link>
           </h3>
-          <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+          <p className="flex items-center gap-1 text-xs text-muted-foreground">
             <Download className="h-3 w-3" /> {formatNumber(downloads)}
           </p>
         </div>
