@@ -202,15 +202,17 @@ export function Field({
   label,
   hint,
   htmlFor,
+  className,
   children,
 }: {
   label: string;
   hint?: string;
   htmlFor?: string;
+  className?: string;
   children: ReactNode;
 }) {
   return (
-    <div className="space-y-1.5">
+    <div className={cn("space-y-1.5", className)}>
       <Label htmlFor={htmlFor} className="font-semibold">
         {label}
       </Label>
@@ -219,6 +221,9 @@ export function Field({
     </div>
   );
 }
+
+/** Add/edit form. Fields sit in two columns on wider screens; give one FULL_ROW to span both. */
+export const FULL_ROW = "md:col-span-2";
 
 export function FormDialog({
   open,
@@ -244,14 +249,14 @@ export function FormDialog({
   };
   return (
     <Dialog open={open} onOpenChange={(next) => !saving && onOpenChange(next)}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto rounded-2xl border-2 border-ink shadow-brut-lg sm:max-w-lg">
-        <form onSubmit={submit} className="space-y-5">
-          <DialogHeader className="text-start sm:text-start">
+      <DialogContent className="flex max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-3xl flex-col gap-0 overflow-hidden rounded-2xl border-2 border-ink p-0 shadow-brut-lg sm:rounded-2xl">
+        <form onSubmit={submit} className="flex min-h-0 flex-col">
+          <DialogHeader className="border-b-2 border-ink/10 py-4 pe-12 ps-5 text-start sm:ps-6 sm:text-start">
             <DialogTitle className="font-display text-2xl font-extrabold">{title}</DialogTitle>
             <DialogDescription className="sr-only">{title}</DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">{children}</div>
-          <DialogFooter className="gap-2 sm:justify-start sm:gap-2">
+          <div className="grid min-h-0 grid-cols-1 items-start gap-x-5 gap-y-4 overflow-y-auto px-5 py-5 sm:px-6 md:grid-cols-2">{children}</div>
+          <DialogFooter className="flex-row gap-2 border-t-2 border-ink/10 px-5 py-4 sm:justify-start sm:gap-2 sm:space-x-0 sm:px-6">
             <Button type="submit" variant="gold" disabled={saving}>
               {saving && <Loader2 className="animate-spin" />}
               {saving ? t("dash.saving") : isEdit ? t("dash.save") : t("dash.create")}

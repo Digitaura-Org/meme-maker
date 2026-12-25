@@ -7,6 +7,7 @@ import { useAdminData } from "./AdminData";
 import { AudienceFields, DEFAULT_AUDIENCE, LanguageBadge, VisibleSwitch } from "./audience";
 import {
   Field,
+  FULL_ROW,
   FormDialog,
   IdCell,
   NameCell,
@@ -147,7 +148,7 @@ const CategoriesPage = () => {
         saving={saving}
         onSubmit={save}
       >
-        <Field label={t("admin.categoryId")} htmlFor="cat-id" hint={editing ? t("dash.idLocked") : undefined}>
+        <Field label={t("admin.categoryId")} htmlFor="cat-id" className={FULL_ROW} hint={editing ? t("dash.idLocked") : undefined}>
           <Input
             id="cat-id"
             dir="ltr"
