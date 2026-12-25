@@ -8,7 +8,7 @@ import { useI18n } from "@/i18n/I18nProvider";
 import { LANGUAGES, type TranslationKey } from "@/i18n/translations";
 import { sharedLangs, type Audience } from "@/lib/audience";
 import { cn } from "@/lib/utils";
-import { Field, errorMessage, inputClass } from "./shared";
+import { FULL_ROW, Field, errorMessage, inputClass } from "./shared";
 
 export const DEFAULT_AUDIENCE: Audience = { language: "all", visible: true };
 
@@ -25,15 +25,17 @@ export function SwitchField({
   hint,
   checked,
   onChange,
+  className,
 }: {
   id: string;
   label: string;
   hint: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
+  className?: string;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 rounded-xl border-2 border-ink/20 p-3">
+    <div className={cn("flex items-center justify-between gap-4 rounded-xl border-2 border-ink/20 p-3", className)}>
       <div>
         <Label htmlFor={id} className="font-semibold">
           {label}
@@ -52,7 +54,7 @@ export function BlockedNote({ item, parents }: { item: Audience; parents: (Audie
   const reason = blockedBy(item, parents);
   if (!reason) return null;
   return (
-    <p className="mt-1 flex min-w-[12rem] items-start gap-1 text-xs font-semibold text-destructive">
+    <p className={cn("mt-1 flex min-w-[12rem] items-start gap-1 text-xs font-semibold text-destructive", FULL_ROW)}>
       <TriangleAlert className="mt-0.5 h-3 w-3 shrink-0" /> {t(reason)}
     </p>
   );
@@ -91,6 +93,7 @@ export function AudienceFields({
       </Field>
       <SwitchField
         id={`${id}-visible`}
+        className="md:self-center"
         label={t("admin.showOnSite")}
         hint={t("admin.showOnSiteHint")}
         checked={value.visible}

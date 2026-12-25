@@ -1,7 +1,8 @@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
 import { useI18n } from "@/i18n/I18nProvider";
 import { useAdminData } from "./AdminData";
-import { Field, inputClass } from "./shared";
+import { FULL_ROW, Field, inputClass } from "./shared";
 
 /** Category select plus an optional subcategory select for the chosen category. */
 const CategoryPicker = ({
@@ -18,7 +19,7 @@ const CategoryPicker = ({
   const subs = categoryById(categoryId)?.subcategories ?? [];
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className={cn("grid gap-x-5 gap-y-4 sm:grid-cols-2", FULL_ROW)}>
       <Field label={t("dash.category")}>
         <Select value={categoryId} onValueChange={(v) => onChange(v, "")}>
           <SelectTrigger className={inputClass}>

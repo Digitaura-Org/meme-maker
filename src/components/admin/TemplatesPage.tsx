@@ -9,6 +9,7 @@ import { useAdminData } from "./AdminData";
 import CategoryPicker from "./CategoryPicker";
 import {
   Field,
+  FULL_ROW,
   FormDialog,
   NameCell,
   PageHeader,
@@ -211,11 +212,12 @@ const TemplatesPage = () => {
         onSubmit={save}
       >
         {form.image_url.trim() && (
-          <TemplateImage key={form.image_url.trim()} src={form.image_url.trim()} className="h-40 w-full rounded-xl border-2 border-ink bg-secondary" />
+          <TemplateImage key={form.image_url.trim()} src={form.image_url.trim()} className={`h-40 w-full rounded-xl border-2 border-ink bg-secondary ${FULL_ROW}`} />
         )}
         <Field
           label={editing ? t("dash.id") : t("dash.optionalId")}
           htmlFor="tpl-id"
+          className={FULL_ROW}
           hint={editing ? t("dash.idLocked") : t("dash.autoId")}
         >
           <Input id="tpl-id" dir="ltr" value={form.id} onChange={(e) => setForm({ ...form, id: e.target.value })} disabled={Boolean(editing)} className={inputClass} />
@@ -231,7 +233,7 @@ const TemplatesPage = () => {
           subcategoryId={form.subcategory_id}
           onChange={(category_id, subcategory_id) => setForm({ ...form, category_id, subcategory_id })}
         />
-        <Field label={t("admin.templateImageUrl")} htmlFor="tpl-image">
+        <Field label={t("admin.templateImageUrl")} htmlFor="tpl-image" className={FULL_ROW}>
           <Input id="tpl-image" dir="ltr" value={form.image_url} onChange={(e) => setForm({ ...form, image_url: e.target.value })} placeholder="https://example.com/template.png" required className={inputClass} />
         </Field>
       </FormDialog>

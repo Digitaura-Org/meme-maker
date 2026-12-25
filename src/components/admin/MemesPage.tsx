@@ -13,6 +13,7 @@ import CategoryPicker from "./CategoryPicker";
 import { AudienceFields, BlockedNote, DEFAULT_AUDIENCE, LanguageBadge, SwitchField, VisibleSwitch } from "./audience";
 import {
   Field,
+  FULL_ROW,
   FormDialog,
   MemeThumb,
   PageHeader,
@@ -327,9 +328,9 @@ const MemesPage = () => {
         onSubmit={save}
       >
         {editing && (
-          <div className="flex items-center gap-3 rounded-xl border-2 border-ink/15 bg-secondary/60 p-3">
+          <div className={cn("flex min-w-0 items-center gap-3 rounded-xl border-2 border-ink/15 bg-secondary/60 p-3", FULL_ROW)}>
             <MemeThumb meme={editing} className="h-16 w-16" />
-            <code className="truncate text-xs text-muted-foreground" dir="ltr">
+            <code className="min-w-0 truncate text-xs text-muted-foreground" dir="ltr">
               {editing.url}
             </code>
           </div>
@@ -343,6 +344,7 @@ const MemesPage = () => {
         </Field>
         <SwitchField
           id="meme-showTitle"
+          className={FULL_ROW}
           label={t("admin.showTitle")}
           hint={t("admin.showTitleHint")}
           checked={form.showTitle}
@@ -397,7 +399,7 @@ const MemesPage = () => {
         </Field>
 
         {form.source === "file" ? (
-          <Field label={t("admin.uploadLabel")} htmlFor="meme-file" hint={editing ? t("dash.replaceFile") : undefined}>
+          <Field label={t("admin.uploadLabel")} htmlFor="meme-file" className={FULL_ROW} hint={editing ? t("dash.replaceFile") : undefined}>
             <Input
               id="meme-file"
               type="file"
