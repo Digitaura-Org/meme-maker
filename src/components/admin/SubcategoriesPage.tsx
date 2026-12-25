@@ -5,6 +5,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { subcategoriesApi } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nProvider";
 import { useAdminData, type SubcategoryRow } from "./AdminData";
+import { AudienceFields, BlockedNote, DEFAULT_AUDIENCE, LanguageBadge, VisibleSwitch } from "./audience";
 import {
   Field,
   FormDialog,
@@ -20,11 +21,11 @@ import {
   useConfirmDelete,
 } from "./shared";
 
-const EMPTY = { categoryId: "", id: "", name: "", nameAr: "" };
+const EMPTY = { categoryId: "", id: "", name: "", nameAr: "", ...DEFAULT_AUDIENCE };
 
 const SubcategoriesPage = () => {
   const { t, localized } = useI18n();
-  const { categories, subcategories, memes, loading, reload } = useAdminData();
+  const { categories, subcategories, memes, loading, reload, categoryById } = useAdminData();
   const { confirm, element: confirmDialog } = useConfirmDelete();
   const [query, setQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
@@ -50,7 +51,7 @@ const SubcategoriesPage = () => {
 
   const openEdit = (sub: SubcategoryRow) => {
     setEditing(sub);
-    setForm({ categoryId: sub.category.id, id: sub.id, name: sub.name, nameAr: sub.nameAr });
+    setForm({ categoryId: sub.category.id, id: sub.id, name: sub.name, nameAr: sub.nameAr, language: sub.language, visible: sub.visible });
     setOpen(true);
   };
 
@@ -60,12 +61,13 @@ const SubcategoriesPage = () => {
       return;
     }
     setSaving(true);
+    const { categoryId, id, ...fields } = form;
     try {
       if (editing) {
-        await subcategoriesApi.update(editing.id, { name: form.name, nameAr: form.nameAr });
+        await subcategoriesApi.update(editing.id, fields);
         toast.success(t("dash.saved"));
       } else {
-        await subcategoriesApi.create(form.categoryId, { id: form.id, name: form.name, nameAr: form.nameAr });
+        await subcategoriesApi.create(categoryId, { id, ...fields });
         toast.success(t("dash.created"));
       }
       await reload();
@@ -127,6 +129,8 @@ const SubcategoriesPage = () => {
             <th>{t("dash.id")}</th>
             <th>{t("dash.category")}</th>
             <th>{t("admin.tabMemes")}</th>
+            <th>{t("admin.language")}</th>
+            <th>{t("admin.onSite")}</th>
             <th className="w-24 !text-end">{t("dash.actions")}</th>
           </>
         }
@@ -145,6 +149,17 @@ const SubcategoriesPage = () => {
               </span>
             </td>
             <td className="font-semibold">{memes.filter((m) => m.subcategory_id === sub.id).length}</td>
+            <td>
+              <LanguageBadge language={sub.language} />
+            </td>
+            <td>
+              <VisibleSwitch
+                name={sub.name}
+                visible={sub.visible}
+                onSave={(visible) => subcategoriesApi.update(sub.id, { visible }).then(reload)}
+              />
+              <BlockedNote item={sub} parents={[sub.category]} />
+            </td>
             <td>
               <RowActions onEdit={() => openEdit(sub)} onDelete={() => remove(sub)} />
             </td>
@@ -192,6 +207,12 @@ const SubcategoriesPage = () => {
         <Field label={t("admin.nameAr")} htmlFor="sub-nameAr" hint={t("admin.nameArHint")}>
           <Input id="sub-nameAr" dir="rtl" value={form.nameAr} onChange={(e) => setForm({ ...form, nameAr: e.target.value })} required className={inputClass} />
         </Field>
+        <AudienceFields
+          id="sub"
+          value={form}
+          onChange={({ language, visible }) => setForm({ ...form, language, visible })}
+          parents={[categoryById(form.categoryId)]}
+        />
       </FormDialog>
 
       {confirmDialog}

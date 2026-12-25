@@ -1,16 +1,19 @@
 import express from "express";
 import db from "../db/database.js";
 import { CreateCategoryDto, UpdateCategoryDto, CreateSubcategoryDto, UpdateSubcategoryDto } from "../types/index.js";
-import { authenticateToken } from "../middleware/auth.js";
+import { authenticateToken, isAdmin } from "../middleware/auth.js";
 import { slugify } from "../lib/slug.js";
+import { SITE_LANGS, parseAudience } from "../lib/audience.js";
 
 const router = express.Router();
 
-// Get all categories with their subcategories
+// Get all categories with their subcategories. The site sends lang, so memes are counted in it;
+// admins leave it out and also get hidden categories.
 router.get("/", async (req, res) => {
   try {
     console.log("GET /api/categories - Fetching categories");
-    const categories = await db.getCategories();
+    const lang = SITE_LANGS.find((l) => l === req.query.lang);
+    const categories = await db.getCategories(isAdmin(req) && !lang ? undefined : { lang });
     console.log(`Found ${categories.length} categories`);
     res.json(categories);
   } catch (error: any) {
@@ -27,9 +30,10 @@ router.get("/:id", async (req, res) => {
   try {
     const category = await db.getCategoryById(req.params.id);
 
-    if (!category) {
+    if (!category || (!category.visible && !isAdmin(req))) {
       return res.status(404).json({ error: "Category not found" });
     }
+    if (!isAdmin(req)) category.subcategories = category.subcategories?.filter((s) => s.visible);
 
     res.json(category);
   } catch (error) {
@@ -38,7 +42,7 @@ router.get("/:id", async (req, res) => {
 });
 
 // Create a new category (requires auth)
-router.post("/", authenticateToken, async (req, res) => {
+router.post("/", authenticateToken, parseAudience, async (req, res) => {
   try {
     const data: CreateCategoryDto = { ...req.body, id: slugify(String(req.body?.id ?? "")) };
 
@@ -58,7 +62,7 @@ router.post("/", authenticateToken, async (req, res) => {
 });
 
 // Update a category (requires auth)
-router.put("/:id", authenticateToken, async (req, res) => {
+router.put("/:id", authenticateToken, parseAudience, async (req, res) => {
   try {
     const data: UpdateCategoryDto = req.body;
 
@@ -94,14 +98,14 @@ router.delete("/:id", authenticateToken, async (req, res) => {
 router.get("/:categoryId/subcategories", async (req, res) => {
   try {
     const subcategories = await db.getSubcategoriesByCategory(req.params.categoryId);
-    res.json(subcategories);
+    res.json(isAdmin(req) ? subcategories : subcategories.filter((s) => s.visible));
   } catch (error) {
     res.status(500).json({ error: "Failed to fetch subcategories" });
   }
 });
 
 // Create a subcategory (requires auth)
-router.post("/:categoryId/subcategories", authenticateToken, async (req, res) => {
+router.post("/:categoryId/subcategories", authenticateToken, parseAudience, async (req, res) => {
   try {
     const data: CreateSubcategoryDto = { ...req.body, id: slugify(String(req.body?.id ?? "")) };
     data.category_id = req.params.categoryId;
@@ -124,7 +128,7 @@ router.post("/:categoryId/subcategories", authenticateToken, async (req, res) =>
 });
 
 // Update a subcategory (requires auth)
-router.put("/subcategories/:id", authenticateToken, async (req, res) => {
+router.put("/subcategories/:id", authenticateToken, parseAudience, async (req, res) => {
   try {
     const data: UpdateSubcategoryDto = req.body;
 

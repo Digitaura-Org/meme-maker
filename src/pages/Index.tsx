@@ -10,6 +10,7 @@ import Footer from "@/components/Footer";
 import { useCategories } from "@/hooks/use-categories";
 import { useI18n } from "@/i18n/I18nProvider";
 import type { TranslationKey } from "@/i18n/translations";
+import { inLanguage } from "@/lib/audience";
 import { categoryPath, seoText, useSeo } from "@/lib/seo";
 import { cn } from "@/lib/utils";
 import NotFound from "./NotFound";
@@ -85,6 +86,10 @@ const Index = () => {
   );
 
   if (missing) return <NotFound />;
+  // It exists, but only in another language (e.g. the visitor just switched): step up to what this one has.
+  if (!inLanguage(lang, category, subcategory)) {
+    return <Navigate to={subcategory && inLanguage(lang, category) ? categoryPath(categoryId) : "/"} replace />;
+  }
   // Searches used to live at /?q=…
   const oldSearch = !categoryId && params.get("q");
   if (oldSearch) return <Navigate to={`/search?q=${encodeURIComponent(oldSearch)}`} replace />;

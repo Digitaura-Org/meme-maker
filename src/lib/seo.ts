@@ -45,15 +45,17 @@ function setMeta(name: string, content: string) {
 /**
  * Keeps the title, description and canonical link right while moving around the app.
  * The full set of tags (previews, languages, structured data) comes from the server,
- * see backend/src/seo. Pass null while the page's data is still loading.
+ * see backend/src/seo. Pass `langs` when the page isn't in every language. Pass null while the page's data is still loading.
  */
-export function useSeo(options: { page: SeoPage; path?: string; vars?: Record<string, string>; noindex?: boolean } | null) {
+export function useSeo(options: { page: SeoPage; path?: string; vars?: Record<string, string>; noindex?: boolean; langs?: Lang[] } | null) {
   const { lang } = useI18n();
   const text = options && seoText(lang, options.page, options.vars);
   const title = text?.title;
   const description = text?.description;
   const path = options?.path;
   const noindex = options?.noindex;
+  const langs = options?.langs;
+  const canonicalLang = langs?.length && !langs.includes(lang) ? langs[0] : lang;
 
   useEffect(() => {
     if (!title) return;
@@ -63,12 +65,12 @@ export function useSeo(options: { page: SeoPage; path?: string; vars?: Record<st
     const canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
     if (path) {
       // Keep the server's origin (SITE_URL) when it sent one.
-      const url = pageUrl(path, lang, canonical ? new URL(canonical.href).origin : undefined);
+      const url = pageUrl(path, canonicalLang, canonical ? new URL(canonical.href).origin : undefined);
       (canonical ?? document.head.appendChild(Object.assign(document.createElement("link"), { rel: "canonical" }))).href = url;
     } else {
       // Not found and admin pages. Other pages keep the robots tag the server sent.
       canonical?.remove();
     }
     if (!path || noindex) setMeta("robots", "noindex, follow");
-  }, [title, description, path, lang, noindex]);
+  }, [title, description, path, canonicalLang, noindex]);
 }

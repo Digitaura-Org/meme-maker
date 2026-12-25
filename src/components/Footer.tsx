@@ -4,10 +4,11 @@ import Logo from "@/components/Logo";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import { useCategories } from "@/hooks/use-categories";
 import { useI18n } from "@/i18n/I18nProvider";
+import { inLanguage } from "@/lib/audience";
 import { categoryPath } from "@/lib/seo";
 
 const Footer = () => {
-  const { t, localized } = useI18n();
+  const { t, lang, localized } = useI18n();
   const { data: categories = [] } = useCategories();
   const linkClass = "font-medium text-background/70 transition-colors hover:text-primary";
 
@@ -39,7 +40,7 @@ const Footer = () => {
           <div>
             <h3 className="mb-4 text-sm font-extrabold uppercase tracking-widest text-primary">{t("admin.tabCategories")}</h3>
             <ul className="space-y-2.5 text-sm">
-              {categories.filter((c) => c.memeCount).map((c) => (
+              {categories.filter((c) => c.memeCount && inLanguage(lang, c)).map((c) => (
                 <li key={c.id}>
                   <Link to={categoryPath(c.id)} className={linkClass}>{localized(c.name, c.nameAr)}</Link>
                 </li>

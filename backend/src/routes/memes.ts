@@ -7,6 +7,7 @@ import { authenticateToken, isAdmin } from "../middleware/auth.js";
 import { upload, getFileType } from "../middleware/upload.js";
 import { makeThumbnail, removeUpload } from "../lib/media.js";
 import { rateLimit } from "../lib/rate-limit.js";
+import { SITE_LANGS, parseAudience } from "../lib/audience.js";
 
 const router = express.Router();
 
@@ -18,18 +19,21 @@ const listSchema = z.object({
   subcategory: z.string().max(255).optional(),
   search: z.string().max(100).optional(),
   sort: z.enum(["new", "top", "trending"]).optional(),
+  lang: z.enum(SITE_LANGS).optional(),
   limit: z.coerce.number().int().min(1).optional(),
   offset: z.coerce.number().int().min(0).max(100_000).optional(),
 });
 
-// Get memes, a page at a time (limit and offset). Admins may ask for everything.
+// Get memes, a page at a time (limit and offset). The site sends lang and gets what visitors
+// may see in it. Admins may ask for everything, hidden memes included, by leaving lang and limit out.
 router.get("/", async (req, res) => {
   const query = listSchema.safeParse(req.query);
   if (!query.success) return res.status(400).json({ error: "Invalid filters" });
-  const { limit, ...filters } = query.data;
+  const { limit, lang, ...filters } = query.data;
   try {
     const memes = await db.getMemes({
       ...filters,
+      site: isAdmin(req) && !lang ? undefined : { lang },
       search: filters.search?.trim() || undefined,
       limit: isAdmin(req) && !limit ? undefined : Math.min(limit ?? PAGE_SIZE, MAX_PAGE),
     });
@@ -43,7 +47,7 @@ router.get("/", async (req, res) => {
 // Get a single meme by ID
 router.get("/:id", async (req, res) => {
   try {
-    const meme = await db.getMemeById(req.params.id);
+    const meme = await (isAdmin(req) ? db.getMemeById(req.params.id) : db.getSiteMeme(req.params.id));
 
     if (!meme) {
       return res.status(404).json({ error: "Meme not found" });
@@ -59,7 +63,7 @@ router.get("/:id", async (req, res) => {
 const toBoolean = (value: unknown) => value === true || value === "true";
 
 // Create a new meme (requires auth) - supports file upload or URL
-router.post("/", authenticateToken, upload.single("file"), async (req, res) => {
+router.post("/", authenticateToken, upload.single("file"), parseAudience, async (req, res) => {
   try {
     const file = req.file;
     const data = req.body;
@@ -92,6 +96,8 @@ router.post("/", authenticateToken, upload.single("file"), async (req, res) => {
       title: data.title?.trim() || "",
       titleAr: data.titleAr?.trim() || "",
       showTitle: data.showTitle === undefined || toBoolean(data.showTitle),
+      language: data.language,
+      visible: data.visible,
       url: fileUrl,
       thumbnail: thumbnail || undefined,
       category_id: data.category_id,
@@ -126,7 +132,7 @@ router.post("/", authenticateToken, upload.single("file"), async (req, res) => {
 });
 
 // Update a meme (requires auth) - supports file upload
-router.put("/:id", authenticateToken, upload.single("file"), async (req, res) => {
+router.put("/:id", authenticateToken, upload.single("file"), parseAudience, async (req, res) => {
   try {
     const file = req.file;
     const data = req.body;

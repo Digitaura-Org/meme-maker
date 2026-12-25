@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { categoriesApi, type Category } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nProvider";
 import { useAdminData } from "./AdminData";
+import { AudienceFields, DEFAULT_AUDIENCE, LanguageBadge, VisibleSwitch } from "./audience";
 import {
   Field,
   FormDialog,
@@ -19,7 +20,7 @@ import {
   useConfirmDelete,
 } from "./shared";
 
-const EMPTY = { id: "", name: "", nameAr: "", icon: "" };
+const EMPTY = { id: "", name: "", nameAr: "", icon: "", ...DEFAULT_AUDIENCE };
 
 const CategoriesPage = () => {
   const { t } = useI18n();
@@ -48,7 +49,7 @@ const CategoriesPage = () => {
 
   const openEdit = (category: Category) => {
     setEditing(category);
-    setForm({ id: category.id, name: category.name, nameAr: category.nameAr, icon: category.icon });
+    setForm({ id: category.id, name: category.name, nameAr: category.nameAr, icon: category.icon, language: category.language, visible: category.visible });
     setOpen(true);
   };
 
@@ -56,7 +57,8 @@ const CategoriesPage = () => {
     setSaving(true);
     try {
       if (editing) {
-        await categoriesApi.update(editing.id, { name: form.name, nameAr: form.nameAr, icon: form.icon });
+        const { id: _, ...updates } = form;
+        await categoriesApi.update(editing.id, updates);
         toast.success(t("dash.saved"));
       } else {
         await categoriesApi.create(form);
@@ -104,6 +106,8 @@ const CategoriesPage = () => {
             <th>{t("dash.id")}</th>
             <th>{t("admin.tabSubcategories")}</th>
             <th>{t("admin.tabMemes")}</th>
+            <th>{t("admin.language")}</th>
+            <th>{t("admin.onSite")}</th>
             <th className="w-24 !text-end">{t("dash.actions")}</th>
           </>
         }
@@ -118,6 +122,16 @@ const CategoriesPage = () => {
             </td>
             <td className="font-semibold">{category.subcategories?.length ?? 0}</td>
             <td className="font-semibold">{memeCount(category.id)}</td>
+            <td>
+              <LanguageBadge language={category.language} />
+            </td>
+            <td>
+              <VisibleSwitch
+                name={category.name}
+                visible={category.visible}
+                onSave={(visible) => categoriesApi.update(category.id, { visible }).then(reload)}
+              />
+            </td>
             <td>
               <RowActions onEdit={() => openEdit(category)} onDelete={() => remove(category)} />
             </td>
@@ -156,6 +170,7 @@ const CategoriesPage = () => {
         <Field label={t("admin.nameAr")} htmlFor="cat-nameAr" hint={t("admin.nameArHint")}>
           <Input id="cat-nameAr" dir="rtl" value={form.nameAr} onChange={(e) => setForm({ ...form, nameAr: e.target.value })} required className={inputClass} />
         </Field>
+        <AudienceFields id="cat" value={form} onChange={({ language, visible }) => setForm({ ...form, language, visible })} />
       </FormDialog>
 
       {confirmDialog}
