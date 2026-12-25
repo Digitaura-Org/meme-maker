@@ -2,15 +2,15 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Download, Heart } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { memesApi, getFileUrl, type Meme } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nProvider";
-import type { TranslationKey } from "@/i18n/translations";
+import { LANGUAGES, type TranslationKey } from "@/i18n/translations";
+import type { Audience } from "@/lib/audience";
 import { cn } from "@/lib/utils";
 import { useAdminData } from "./AdminData";
 import CategoryPicker from "./CategoryPicker";
+import { AudienceFields, BlockedNote, DEFAULT_AUDIENCE, LanguageBadge, SwitchField, VisibleSwitch } from "./audience";
 import {
   Field,
   FormDialog,
@@ -34,7 +34,7 @@ const TYPES: { value: MemeType; label: TranslationKey; tone: string }[] = [
   { value: "sticker", label: "admin.typeSticker", tone: "bg-mint" },
 ];
 
-interface MemeForm {
+interface MemeForm extends Audience {
   type: MemeType;
   title: string;
   titleAr: string;
@@ -56,6 +56,7 @@ const EMPTY: MemeForm = {
   source: "file",
   url: "",
   thumbnail: "",
+  ...DEFAULT_AUDIENCE,
 };
 
 function typeFromFile(file: File): MemeType {
@@ -71,6 +72,7 @@ const MemesPage = () => {
   const [query, setQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [typeFilter, setTypeFilter] = useState("all");
+  const [languageFilter, setLanguageFilter] = useState("any");
   const [editing, setEditing] = useState<Meme | null>(null);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<MemeForm>(EMPTY);
@@ -83,9 +85,10 @@ const MemesPage = () => {
       (m) =>
         (categoryFilter === "all" || m.category_id === categoryFilter) &&
         (typeFilter === "all" || m.type === typeFilter) &&
+        (languageFilter === "any" || m.language === languageFilter) &&
         (!q || [m.id, m.title, m.titleAr].some((v) => v?.toLowerCase().includes(q))),
     );
-  }, [memes, query, categoryFilter, typeFilter]);
+  }, [memes, query, categoryFilter, typeFilter, languageFilter]);
 
   const openCreate = () => {
     setEditing(null);
@@ -102,6 +105,8 @@ const MemesPage = () => {
       title: meme.title,
       titleAr: meme.titleAr,
       showTitle: meme.showTitle,
+      language: meme.language,
+      visible: meme.visible,
       category_id: meme.category_id,
       subcategory_id: meme.subcategory_id ?? "",
       source: isUpload ? "file" : "url",
@@ -133,6 +138,8 @@ const MemesPage = () => {
         title: form.title.trim(),
         titleAr: form.titleAr.trim(),
         showTitle: form.showTitle,
+        language: form.language,
+        visible: form.visible,
         category_id: form.category_id,
       };
       if (editing) {
@@ -214,6 +221,20 @@ const MemesPage = () => {
                 ))}
               </SelectContent>
             </Select>
+            <Select value={languageFilter} onValueChange={setLanguageFilter}>
+              <SelectTrigger aria-label={t("admin.language")} className="h-10 w-auto min-w-[130px] rounded-xl border-2 border-ink">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="any">{t("admin.anyLanguage")}</SelectItem>
+                <SelectItem value="all">{t("admin.allLanguages")}</SelectItem>
+                {LANGUAGES.map((l) => (
+                  <SelectItem key={l.code} value={l.code}>
+                    {l.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </Toolbar>
         }
         head={
@@ -221,6 +242,8 @@ const MemesPage = () => {
             <th>{t("dash.title")}</th>
             <th>{t("dash.type")}</th>
             <th>{t("dash.category")}</th>
+            <th>{t("admin.language")}</th>
+            <th>{t("admin.onSite")}</th>
             <th>{t("dash.likes")}</th>
             <th>{t("dash.downloads")}</th>
             <th className="w-24 !text-end">{t("dash.actions")}</th>
@@ -267,6 +290,17 @@ const MemesPage = () => {
                 )}
               </td>
               <td>
+                <LanguageBadge language={meme.language} />
+              </td>
+              <td>
+                <VisibleSwitch
+                  name={meme.title || meme.titleAr || t("admin.untitled")}
+                  visible={meme.visible}
+                  onSave={(visible) => memesApi.update(meme.id, { visible }).then(reload)}
+                />
+                <BlockedNote item={meme} parents={[category, sub]} />
+              </td>
+              <td>
                 <span className="inline-flex items-center gap-1 font-semibold">
                   <Heart className="h-3.5 w-3.5 text-accent" /> {formatNumber(meme.likes)}
                 </span>
@@ -307,21 +341,25 @@ const MemesPage = () => {
         <Field label={`${t("admin.titleAr")} ${t("admin.optional")}`} htmlFor="meme-titleAr" hint={t("admin.nameArHint")}>
           <Input id="meme-titleAr" dir="rtl" value={form.titleAr} onChange={(e) => setForm({ ...form, titleAr: e.target.value })} className={inputClass} />
         </Field>
-        <div className="flex items-center justify-between gap-4 rounded-xl border-2 border-ink/20 p-3">
-          <div>
-            <Label htmlFor="meme-showTitle" className="font-semibold">
-              {t("admin.showTitle")}
-            </Label>
-            <p className="text-xs text-muted-foreground">{t("admin.showTitleHint")}</p>
-          </div>
-          {/* ltr: the switch's thumb slides to a fixed side */}
-          <Switch id="meme-showTitle" dir="ltr" checked={form.showTitle} onCheckedChange={(showTitle) => setForm({ ...form, showTitle })} />
-        </div>
+        <SwitchField
+          id="meme-showTitle"
+          label={t("admin.showTitle")}
+          hint={t("admin.showTitleHint")}
+          checked={form.showTitle}
+          onChange={(showTitle) => setForm({ ...form, showTitle })}
+        />
 
         <CategoryPicker
           categoryId={form.category_id}
           subcategoryId={form.subcategory_id}
           onChange={(category_id, subcategory_id) => setForm({ ...form, category_id, subcategory_id })}
+        />
+
+        <AudienceFields
+          id="meme"
+          value={form}
+          onChange={({ language, visible }) => setForm({ ...form, language, visible })}
+          parents={[categoryById(form.category_id), subcategoryById(form.subcategory_id)]}
         />
 
         <Field label={t("dash.type")}>

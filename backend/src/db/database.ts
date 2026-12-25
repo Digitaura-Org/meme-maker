@@ -1,17 +1,43 @@
 import pool from "./mysql.js";
 import { Category, Subcategory, Meme, MemeTemplate } from "../types/index.js";
 
-/** MySQL stores showTitle as 0 or 1. */
-const toMeme = (row: any): Meme => ({ ...row, showTitle: Boolean(row.showTitle) });
+/** MySQL stores booleans as 0 or 1. */
+const toRow = (row: any) => ({ ...row, visible: Boolean(row.visible) });
+const toMeme = (row: any): Meme => ({ ...toRow(row), showTitle: Boolean(row.showTitle) });
+
+/** What visitors may see, optionally in one language only. Without it, everything is returned (admin). */
+export interface SiteView {
+	lang?: string;
+}
+
+/** Joins and conditions for memes (m) on the site: a meme also follows its category and subcategory. */
+function siteMemes({ lang }: SiteView) {
+	const joins = `
+		JOIN categories c ON c.id = m.category_id
+		LEFT JOIN subcategories s ON s.id = m.subcategory_id`;
+	let where = " AND m.visible = 1 AND c.visible = 1 AND COALESCE(s.visible, 1) = 1";
+	if (lang) where += " AND m.language IN ('all', ?) AND c.language IN ('all', ?) AND COALESCE(s.language, 'all') IN ('all', ?)";
+	return { joins, where, params: lang ? [lang, lang, lang] : [] };
+}
 
 class DatabaseManager {
 	// Categories
-	/** Every category with its subcategories, and how many memes each holds (memeCount). */
-	async getCategories(): Promise<Category[]> {
+	/**
+	 * Categories with their subcategories, and how many memes each holds (memeCount).
+	 * For the site, hidden ones are left out and only memes in its language are counted;
+	 * categories in other languages stay in the list, marked by their language.
+	 */
+	async getCategories(site?: SiteView): Promise<Category[]> {
+		const shown = site ? "WHERE visible = 1" : "";
+		const memes = site && siteMemes(site);
 		const [[categories], [subcategories], [counts]] = await Promise.all([
-			pool.query("SELECT * FROM categories ORDER BY created_at ASC"),
-			pool.query("SELECT * FROM subcategories ORDER BY created_at ASC"),
-			pool.query("SELECT category_id, subcategory_id, COUNT(*) AS n FROM memes GROUP BY category_id, subcategory_id"),
+			pool.query(`SELECT * FROM categories ${shown} ORDER BY created_at ASC`),
+			pool.query(`SELECT * FROM subcategories ${shown} ORDER BY created_at ASC`),
+			pool.query(
+				`SELECT m.category_id, m.subcategory_id, COUNT(*) AS n FROM memes m ${memes?.joins ?? ""}
+				WHERE 1=1 ${memes?.where ?? ""} GROUP BY m.category_id, m.subcategory_id`,
+				memes?.params ?? []
+			),
 		]) as [any[], any][];
 
 		const byCategory = new Map<string, number>();
@@ -22,11 +48,11 @@ class DatabaseManager {
 		}
 
 		return categories.map((category) => ({
-			...category,
+			...toRow(category),
 			memeCount: byCategory.get(category.id) ?? 0,
 			subcategories: subcategories
 				.filter((sub) => sub.category_id === category.id)
-				.map((sub) => ({ ...sub, memeCount: bySubcategory.get(sub.id) ?? 0 })),
+				.map((sub) => ({ ...toRow(sub), memeCount: bySubcategory.get(sub.id) ?? 0 })),
 		}));
 	}
 
@@ -43,13 +69,13 @@ class DatabaseManager {
 			[id]
 		) as [any[], any];
 
-		return { ...rows[0], subcategories };
+		return { ...toRow(rows[0]), subcategories: subcategories.map(toRow) };
 	}
 
 	async createCategory(category: Omit<Category, "subcategories">): Promise<Category> {
 		await pool.query(
-			"INSERT INTO categories (id, name, nameAr, icon) VALUES (?, ?, ?, ?)",
-			[category.id, category.name, category.nameAr, category.icon]
+			"INSERT INTO categories (id, name, nameAr, icon, language, visible) VALUES (?, ?, ?, ?, ?, ?)",
+			[category.id, category.name, category.nameAr, category.icon, category.language ?? "all", category.visible ?? true]
 		);
 		const created = await this.getCategoryById(category.id);
 		if (!created) throw new Error(`Category ${category.id} not found after create`);
@@ -71,6 +97,14 @@ class DatabaseManager {
 		if (updates.icon !== undefined) {
 			fields.push("icon = ?");
 			values.push(updates.icon);
+		}
+		if (updates.language !== undefined) {
+			fields.push("language = ?");
+			values.push(updates.language);
+		}
+		if (updates.visible !== undefined) {
+			fields.push("visible = ?");
+			values.push(updates.visible);
 		}
 
 		if (fields.length > 0) {
@@ -98,7 +132,7 @@ class DatabaseManager {
 			"SELECT * FROM subcategories WHERE category_id = ? ORDER BY created_at ASC",
 			[categoryId]
 		) as [any[], any];
-		return rows;
+		return rows.map(toRow);
 	}
 
 	async getSubcategoryById(id: string): Promise<Subcategory | undefined> {
@@ -106,13 +140,13 @@ class DatabaseManager {
 			"SELECT * FROM subcategories WHERE id = ?",
 			[id]
 		) as [any[], any];
-		return rows[0];
+		return rows[0] && toRow(rows[0]);
 	}
 
 	async createSubcategory(subcategory: Subcategory): Promise<Subcategory> {
 		await pool.query(
-			"INSERT INTO subcategories (id, category_id, name, nameAr) VALUES (?, ?, ?, ?)",
-			[subcategory.id, subcategory.category_id, subcategory.name, subcategory.nameAr]
+			"INSERT INTO subcategories (id, category_id, name, nameAr, language, visible) VALUES (?, ?, ?, ?, ?, ?)",
+			[subcategory.id, subcategory.category_id, subcategory.name, subcategory.nameAr, subcategory.language ?? "all", subcategory.visible ?? true]
 		);
 		const created = await this.getSubcategoryById(subcategory.id);
 		if (!created) throw new Error(`Subcategory ${subcategory.id} not found after create`);
@@ -130,6 +164,14 @@ class DatabaseManager {
 		if (updates.nameAr !== undefined) {
 			fields.push("nameAr = ?");
 			values.push(updates.nameAr);
+		}
+		if (updates.language !== undefined) {
+			fields.push("language = ?");
+			values.push(updates.language);
+		}
+		if (updates.visible !== undefined) {
+			fields.push("visible = ?");
+			values.push(updates.visible);
 		}
 
 		if (fields.length > 0) {
@@ -163,6 +205,7 @@ class DatabaseManager {
 		sort?: "new" | "top" | "trending";
 		limit?: number;
 		offset?: number;
+		site?: SiteView;
 	}): Promise<Meme[]> {
 		let query = "SELECT m.* FROM memes m";
 		const params: any[] = [];
@@ -178,7 +221,13 @@ class DatabaseManager {
 				WHERE action = 'page_view' AND path LIKE '/meme/%' AND created_at >= NOW() - INTERVAL 7 DAY GROUP BY path
 			) v ON v.meme_id = m.id`;
 		}
+		const site = filters?.site && siteMemes(filters.site);
+		if (site) query += site.joins;
 		query += " WHERE 1=1";
+		if (site) {
+			query += site.where;
+			params.push(...site.params);
+		}
 
 		if (filters?.category && filters.category !== "all") {
 			query += " AND m.category_id = ?";
@@ -217,6 +266,13 @@ class DatabaseManager {
 		return rows.map(toMeme);
 	}
 
+	/** The meme, unless it, its category or its subcategory is hidden from the site. */
+	async getSiteMeme(id: string): Promise<Meme | undefined> {
+		const { joins, where } = siteMemes({});
+		const [rows] = await pool.query<any[]>(`SELECT m.* FROM memes m ${joins} WHERE m.id = ? ${where}`, [id]) as [any[], any];
+		return rows[0] && toMeme(rows[0]);
+	}
+
 	async getMemeById(id: string): Promise<Meme | undefined> {
 		const [rows] = await pool.query<any[]>(
 			"SELECT * FROM memes WHERE id = ?",
@@ -227,14 +283,16 @@ class DatabaseManager {
 
 	async createMeme(meme: Meme): Promise<Meme> {
 		await pool.query(
-			`INSERT INTO memes (id, type, title, titleAr, showTitle, url, thumbnail, category_id, subcategory_id, likes, downloads)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			`INSERT INTO memes (id, type, title, titleAr, showTitle, language, visible, url, thumbnail, category_id, subcategory_id, likes, downloads)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			[
 				meme.id,
 				meme.type,
 				meme.title,
 				meme.titleAr,
 				meme.showTitle ?? true,
+				meme.language ?? "all",
+				meme.visible ?? true,
 				meme.url,
 				meme.thumbnail || null,
 				meme.category_id,
@@ -267,6 +325,14 @@ class DatabaseManager {
 		if (updates.showTitle !== undefined) {
 			fields.push("showTitle = ?");
 			values.push(updates.showTitle);
+		}
+		if (updates.language !== undefined) {
+			fields.push("language = ?");
+			values.push(updates.language);
+		}
+		if (updates.visible !== undefined) {
+			fields.push("visible = ?");
+			values.push(updates.visible);
 		}
 		if (updates.url !== undefined) {
 			fields.push("url = ?");

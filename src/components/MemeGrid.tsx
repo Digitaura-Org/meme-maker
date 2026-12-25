@@ -30,12 +30,13 @@ export const MemeColumns = ({ memes }: { memes: Meme[] }) => (
 
 /** A feed of memes, PAGE_SIZE at a time, with a "Load more" button. */
 const MemeGrid = ({ selectedCategory, selectedSubcategory, searchQuery, sort = "new", empty }: MemeGridProps) => {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const search = searchQuery?.trim() || undefined;
   const { data, isPending, isError, hasNextPage, fetchNextPage, isFetchingNextPage } = useInfiniteQuery({
-    queryKey: ["memes", "feed", selectedCategory, selectedSubcategory, search, sort],
+    queryKey: ["memes", "feed", lang, selectedCategory, selectedSubcategory, search, sort],
     queryFn: ({ pageParam }) =>
       memesApi.getAll({
+        lang,
         category: selectedCategory,
         subcategory: selectedSubcategory,
         search,

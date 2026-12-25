@@ -1,7 +1,7 @@
-import { LANGS, absolute, copy, escapeHtml, withLang, type Page } from "./common.js";
+import { LANGS, absolute, alternates, canonicalPath, copy, escapeHtml, type Page } from "./common.js";
 
 function renderHead(page: Page, origin: string, lang: string) {
-  const url = origin + withLang(page.path, lang);
+  const url = origin + canonicalPath(page.path, lang, page.langs);
   const image = page.image ? absolute(origin, page.image) : `${origin}/og-image.png`;
   const meta = (attr: "name" | "property", key: string, content: string) =>
     `<meta ${attr}="${key}" content="${escapeHtml(content)}" />`;
@@ -19,7 +19,7 @@ function renderHead(page: Page, origin: string, lang: string) {
     ...(page.image ? [] : [meta("property", "og:image:width", "1200"), meta("property", "og:image:height", "630")]),
     meta("property", "og:image:alt", page.heading),
     meta("property", "og:locale", copy[lang].locale),
-    ...LANGS.filter((l) => l !== lang).map((l) => meta("property", "og:locale:alternate", copy[l].locale)),
+    ...(page.langs ?? LANGS).filter((l) => l !== lang).map((l) => meta("property", "og:locale:alternate", copy[l].locale)),
     meta("name", "twitter:card", "summary_large_image"),
     meta("name", "twitter:title", page.title),
     meta("name", "twitter:description", page.description),
@@ -30,10 +30,9 @@ function renderHead(page: Page, origin: string, lang: string) {
   if (process.env.BING_SITE_VERIFICATION) tags.push(meta("name", "msvalidate.01", process.env.BING_SITE_VERIFICATION));
   if (page.status !== 404) tags.push(`<link rel="canonical" href="${escapeHtml(url)}" />`);
   if (!page.noindex) {
-    for (const l of LANGS) {
-      tags.push(`<link rel="alternate" hreflang="${l}" href="${escapeHtml(origin + withLang(page.path, l))}" />`);
+    for (const [l, href] of alternates(page.path, page.langs)) {
+      tags.push(`<link rel="alternate" hreflang="${l}" href="${escapeHtml(origin + href)}" />`);
     }
-    tags.push(`<link rel="alternate" hreflang="x-default" href="${escapeHtml(origin + page.path)}" />`);
   }
   for (const data of page.jsonLd ?? []) {
     // "<" is escaped so a title can't close the script tag.

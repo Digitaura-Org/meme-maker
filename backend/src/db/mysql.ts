@@ -158,6 +158,12 @@ export async function initializeDatabase() {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
 
+    // Which language each one appears in ("all" or a language code), and whether the site shows it
+    for (const table of ["categories", "subcategories", "memes"]) {
+      await addColumn(table, "language", "VARCHAR(5) NOT NULL DEFAULT 'all'");
+      await addColumn(table, "visible", "TINYINT(1) NOT NULL DEFAULT 1");
+    }
+
     await normalizeSlugs();
 
     console.log("✅ Database initialized successfully");
@@ -168,6 +174,12 @@ export async function initializeDatabase() {
 }
 
 export default pool;
+
+/** Adds a column to a table created before the column existed. */
+async function addColumn(table: string, column: string, definition: string) {
+  const [found] = (await pool.query(`SHOW COLUMNS FROM ${table} LIKE '${column}'`)) as [any[], any];
+  if (found.length === 0) await pool.query(`ALTER TABLE ${table} ADD COLUMN \`${column}\` ${definition}`);
+}
 
 
 
@@ -194,7 +206,7 @@ async function normalizeSlugs() {
       const next = await freeId("categories", slugify(id));
       await conn.beginTransaction();
       await conn.query(
-        "INSERT INTO categories (id, name, nameAr, icon, created_at) SELECT ?, name, nameAr, icon, created_at FROM categories WHERE id = ?",
+        "INSERT INTO categories (id, name, nameAr, icon, language, visible, created_at) SELECT ?, name, nameAr, icon, language, visible, created_at FROM categories WHERE id = ?",
         [next, id],
       );
       for (const table of ["subcategories", "memes", "templates"]) {
@@ -211,7 +223,7 @@ async function normalizeSlugs() {
       const next = await freeId("subcategories", slugify(id));
       await conn.beginTransaction();
       await conn.query(
-        "INSERT INTO subcategories (id, category_id, name, nameAr, created_at) SELECT ?, category_id, name, nameAr, created_at FROM subcategories WHERE id = ?",
+        "INSERT INTO subcategories (id, category_id, name, nameAr, language, visible, created_at) SELECT ?, category_id, name, nameAr, language, visible, created_at FROM subcategories WHERE id = ?",
         [next, id],
       );
       for (const table of ["memes", "templates"]) {

@@ -41,6 +41,8 @@ export interface Page extends Text {
   heading: string;
   status?: number;
   noindex?: boolean;
+  /** The languages this page exists in, when not all of them */
+  langs?: string[];
   image?: string;
   ogType?: string;
   links?: { href: string; text: string }[];
@@ -60,6 +62,16 @@ export const visibleTitle = (lang: string, meme: Meme) =>
 /** English lives at the plain URL; other languages add ?lang=. Matches src/lib/seo.ts. */
 export const withLang = (pathname: string, lang: string) =>
   lang === DEFAULT_LANG ? pathname : `${pathname}${pathname.includes("?") ? "&" : "?"}lang=${lang}`;
+
+/** The address search engines should index: a page opened in a language it isn't in points to one it is. */
+export const canonicalPath = (pathname: string, lang: string, langs = LANGS) =>
+  withLang(pathname, langs.includes(lang) ? lang : langs[0]);
+
+/** [hreflang, path] for each language version of a page. */
+export const alternates = (pathname: string, langs = LANGS): [string, string][] => [
+  ...langs.map((l): [string, string] => [l, withLang(pathname, l)]),
+  ["x-default", canonicalPath(pathname, DEFAULT_LANG, langs)],
+];
 
 export const categoryPath = (categoryId: string, subcategoryId?: string) =>
   `/memes/${encodeURIComponent(categoryId)}${subcategoryId ? `/${encodeURIComponent(subcategoryId)}` : ""}`;

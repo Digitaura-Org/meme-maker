@@ -11,6 +11,7 @@ import { useCategories } from "@/hooks/use-categories";
 import { useMemeActions } from "@/hooks/use-meme-actions";
 import { useI18n } from "@/i18n/I18nProvider";
 import { getFileUrl, memesApi, type Meme } from "@/lib/api";
+import { inLanguage, sharedLangs } from "@/lib/audience";
 import { categoryPath, memePath, useSeo } from "@/lib/seo";
 import { cn } from "@/lib/utils";
 import NotFound from "./NotFound";
@@ -18,24 +19,34 @@ import NotFound from "./NotFound";
 const RELATED_COUNT = 10;
 
 const MemeDetails = ({ meme }: { meme: Meme }) => {
-  const { t, localized, formatNumber } = useI18n();
+  const { t, lang, localized, formatNumber } = useI18n();
   const { title, shownTitle, fileUrl, liked, likes, downloads, toggleLike, actions, shareTargets } = useMemeActions(meme);
   const { data: categories, isPending } = useCategories();
   const category = categories?.find((c) => c.id === meme.category_id);
   const categoryName = category && localized(category.name, category.nameAr);
 
   const { data: sameCategory = [] } = useQuery({
-    queryKey: ["memes", "related", meme.category_id],
-    queryFn: () => memesApi.getAll({ category: meme.category_id, limit: RELATED_COUNT + 1 }),
+    queryKey: ["memes", "related", lang, meme.category_id],
+    queryFn: () => memesApi.getAll({ lang, category: meme.category_id, limit: RELATED_COUNT + 1 }),
   });
   const related = sameCategory.filter((m) => m.id !== meme.id).slice(0, RELATED_COUNT);
 
-  useSeo(isPending ? null : { page: shownTitle ? "meme" : "untitledMeme", path: memePath(meme.id), vars: { title, name: categoryName ?? t("brand.name") } });
+  const subcategory = category?.subcategories?.find((s) => s.id === meme.subcategory_id);
+  useSeo(
+    isPending
+      ? null
+      : {
+          page: shownTitle ? "meme" : "untitledMeme",
+          path: memePath(meme.id),
+          vars: { title, name: categoryName ?? t("brand.name") },
+          langs: sharedLangs(meme, category, subcategory),
+        },
+  );
 
   return (
     <>
       {/* The title is the h1 below, so the trail stops at the category. */}
-      {category && <Breadcrumbs items={[{ label: categoryName, to: categoryPath(category.id) }]} />}
+      {category && inLanguage(lang, category) && <Breadcrumbs items={[{ label: categoryName, to: categoryPath(category.id) }]} />}
 
       <article className="grid items-start gap-8 lg:grid-cols-[1.4fr_1fr]">
         <div className="brut overflow-hidden bg-secondary">

@@ -1,3 +1,5 @@
+import type { Lang } from "@/i18n/translations";
+import type { Audience } from "@/lib/audience";
 import { getVisitorId, type VisitorAction } from "./activity";
 
 export const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3017/api";
@@ -48,7 +50,7 @@ async function failWith(response: Response, fallback: string): Promise<never> {
   throw new Error(message);
 }
 
-export interface Category {
+export interface Category extends Audience {
   id: string;
   name: string;
   nameAr: string;
@@ -58,7 +60,7 @@ export interface Category {
   memeCount?: number;
 }
 
-export interface Subcategory {
+export interface Subcategory extends Audience {
   id: string;
   category_id: string;
   name: string;
@@ -66,7 +68,7 @@ export interface Subcategory {
   memeCount?: number;
 }
 
-export interface Meme {
+export interface Meme extends Audience {
   id: string;
   type: "image" | "video" | "sticker" | "gif";
   /** May be empty, like titleAr */
@@ -84,8 +86,12 @@ export interface Meme {
 
 // Categories API
 export const categoriesApi = {
-  getAll: async (): Promise<Category[]> => {
-    const response = await fetch(`${API_BASE_URL}/categories`);
+  /**
+   * With `lang`: what visitors may see, counting the memes in that language. Categories in other
+   * languages are included, so filter with inLanguage(). Without it, admins get hidden ones too.
+   */
+  getAll: async (lang?: Lang): Promise<Category[]> => {
+    const response = await fetch(`${API_BASE_URL}/categories${lang ? `?lang=${lang}` : ""}`, { headers: getAuthHeaders() });
     if (!response.ok) throw new Error("Failed to fetch categories");
     return response.json();
   },
@@ -128,6 +134,8 @@ export const categoriesApi = {
 // Memes API
 export const memesApi = {
   getAll: async (filters?: {
+    /** The site always sends its language, and gets only what visitors may see in it */
+    lang?: Lang;
     category?: string;
     subcategory?: string;
     search?: string;
@@ -138,13 +146,14 @@ export const memesApi = {
     const params = new URLSearchParams();
     if (filters?.category) params.append("category", filters.category);
     if (filters?.subcategory) params.append("subcategory", filters.subcategory);
+    if (filters?.lang) params.append("lang", filters.lang);
     if (filters?.search) params.append("search", filters.search);
     if (filters?.sort) params.append("sort", filters.sort);
     if (filters?.limit) params.append("limit", filters.limit.toString());
     if (filters?.offset) params.append("offset", filters.offset.toString());
 
     const url = `${API_BASE_URL}/memes${params.toString() ? `?${params.toString()}` : ""}`;
-    // Signed-in admins get every meme when no limit is given; visitors get one page.
+    // Signed-in admins get every meme when no language or limit is given; visitors get one page.
     const response = await fetch(url, { headers: getAuthHeaders() });
     if (!response.ok) throw new Error("Failed to fetch memes");
     return response.json();
@@ -171,6 +180,8 @@ export const memesApi = {
     formData.append("title", meme.title);
     formData.append("titleAr", meme.titleAr);
     formData.append("showTitle", String(meme.showTitle));
+    formData.append("language", meme.language);
+    formData.append("visible", String(meme.visible));
     if (meme.url && !meme.file) {
       formData.append("url", meme.url);
     }
@@ -312,7 +323,7 @@ export const subcategoriesApi = {
     return response.json();
   },
 
-  update: async (id: string, updates: Partial<Pick<Subcategory, "name" | "nameAr">>): Promise<Subcategory> => {
+  update: async (id: string, updates: Partial<Pick<Subcategory, "name" | "nameAr" | "language" | "visible">>): Promise<Subcategory> => {
     const response = await fetch(`${API_BASE_URL}/categories/subcategories/${id}`, {
       method: "PUT",
       headers: getAuthHeaders(),

@@ -1,6 +1,7 @@
 /** Works out the title, description, links and structured data for each public URL. */
 import db from "../db/database.js";
 import type { Meme } from "../types/index.js";
+import { sharedLangs } from "../lib/audience.js";
 import {
   LEGAL_PAGES,
   absolute,
@@ -42,7 +43,7 @@ const breadcrumbs = (origin: string, lang: string, items: { name: string; path: 
   });
 
 async function homePage(origin: string, lang: string): Promise<Page> {
-  const [categories, memes] = await Promise.all([db.getCategories(), db.getMemes({ limit: 30 })]);
+  const [categories, memes] = await Promise.all([db.getCategories({ lang }), db.getMemes({ limit: 30, site: { lang } })]);
   const { title, description } = copy[lang].home;
   return {
     path: "/",
@@ -51,7 +52,7 @@ async function homePage(origin: string, lang: string): Promise<Page> {
     heading: title,
     links: [
       ...(["generator", "stickers"] as const).map((key) => ({ href: withLang(`/${key}`, lang), text: toolName(lang, key) })),
-      ...categories.map((c) => ({ href: withLang(categoryPath(c.id), lang), text: localized(lang, c.name, c.nameAr) })),
+      ...categories.filter((c) => sharedLangs(c).includes(lang)).map((c) => ({ href: withLang(categoryPath(c.id), lang), text: localized(lang, c.name, c.nameAr) })),
       ...memeLinks(memes, lang, (m) => {
         const category = categories.find((c) => c.id === m.category_id);
         return category && localized(lang, category.name, category.nameAr);
@@ -137,11 +138,20 @@ function toolPage(origin: string, lang: string, key: "generator" | "stickers"): 
 
 async function categoryPage(origin: string, lang: string, categoryId: string, subcategoryId?: string): Promise<Page | null> {
   const category = await db.getCategoryById(categoryId);
-  if (!category) return null;
-  const sub = subcategoryId ? category.subcategories?.find((s) => s.id === subcategoryId) : undefined;
+  if (!category?.visible) return null;
+  const subcategories = category.subcategories?.filter((s) => s.visible) ?? [];
+  const sub = subcategoryId ? subcategories.find((s) => s.id === subcategoryId) : undefined;
   if (subcategoryId && !sub) return null;
 
-  const memes = await db.getMemes({ category: category.id, subcategory: sub?.id, limit: 30 });
+  // A category in one language only: its page in the others points search engines to that one.
+  const langs = sharedLangs(category, sub);
+  if (langs.length === 0) return null;
+  const memes = await db.getMemes({
+    category: category.id,
+    subcategory: sub?.id,
+    limit: 30,
+    site: { lang: langs.includes(lang) ? lang : langs[0] },
+  });
   const categoryName = localized(lang, category.name, category.nameAr);
   const subName = sub && localized(lang, sub.name, sub.nameAr);
   const name = subName ? `${subName} – ${categoryName}` : categoryName;
@@ -154,9 +164,10 @@ async function categoryPage(origin: string, lang: string, categoryId: string, su
     heading: name,
     // An empty listing has nothing to rank; it becomes indexable with its first meme.
     noindex: memes.length === 0,
+    langs,
     image: memes.map(memeImage).find(Boolean),
     links: [
-      ...(sub ? [] : category.subcategories ?? []).map((s) => ({
+      ...(sub ? [] : subcategories.filter((s) => sharedLangs(s).includes(lang))).map((s) => ({
         href: withLang(categoryPath(category.id, s.id), lang),
         text: localized(lang, s.name, s.nameAr),
       })),
@@ -172,10 +183,17 @@ async function categoryPage(origin: string, lang: string, categoryId: string, su
 }
 
 async function memePage(origin: string, lang: string, id: string): Promise<Page | null> {
-  const meme = await db.getMemeById(id);
+  const meme = await db.getSiteMeme(id);
   if (!meme) return null;
   const category = await db.getCategoryById(meme.category_id);
-  const sameCategory = await db.getMemes({ category: meme.category_id, limit: 11 });
+  const shared = sharedLangs(meme, category, category?.subcategories?.find((s) => s.id === meme.subcategory_id));
+  // Opened by its link, a meme shows in any language; search engines are pointed to its own.
+  const langs = shared.length ? shared : sharedLangs(meme);
+  const sameCategory = await db.getMemes({
+    category: meme.category_id,
+    limit: 11,
+    site: { lang: langs.includes(lang) ? lang : langs[0] },
+  });
   const related = sameCategory.filter((m) => m.id !== meme.id).slice(0, 10);
 
   const name = category ? localized(lang, category.name, category.nameAr) : copy[lang].brand;
@@ -207,6 +225,7 @@ async function memePage(origin: string, lang: string, id: string): Promise<Page 
     heading: title,
     image,
     ogType: "article",
+    langs,
     links: [
       ...(category ? [{ href: withLang(categoryPath(category.id), lang), text: name }] : []),
       ...memeLinks(related, lang, () => name),

@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { ChevronDown } from "lucide-react";
 import { useCategories } from "@/hooks/use-categories";
 import { useI18n } from "@/i18n/I18nProvider";
+import { inLanguage } from "@/lib/audience";
 import { categoryPath } from "@/lib/seo";
 
 interface CategoryNavProps {
@@ -11,10 +12,12 @@ interface CategoryNavProps {
 
 /** Real links, so visitors can share a category and search engines can find it. */
 const CategoryNav = ({ selectedCategory, selectedSubcategory }: CategoryNavProps) => {
-  const { t, localized } = useI18n();
+  const { t, lang, localized } = useI18n();
   const { data: allCategories = [], isPending } = useCategories();
   // Empty categories stay hidden until they get their first meme (the open one always shows).
-  const categories = allCategories.filter((c) => c.memeCount !== 0 || c.id === selectedCategory);
+  const categories = allCategories
+    .filter((c) => inLanguage(lang, c) && (c.memeCount !== 0 || c.id === selectedCategory))
+    .map((c) => ({ ...c, subcategories: c.subcategories?.filter((s) => inLanguage(lang, s)) }));
   const activeCategory = categories.find((c) => c.id === selectedCategory);
   const subcategories = activeCategory?.subcategories?.filter((s) => s.memeCount !== 0 || s.id === selectedSubcategory) ?? [];
 

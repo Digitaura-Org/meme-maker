@@ -1,4 +1,6 @@
-export interface Category {
+import type { Audience } from "../lib/audience.js";
+
+export interface Category extends Audience {
   id: string;
   name: string;
   nameAr: string;
@@ -10,7 +12,7 @@ export interface Category {
   updated_at?: string;
 }
 
-export interface Subcategory {
+export interface Subcategory extends Audience {
   id: string;
   category_id: string;
   name: string;
@@ -20,7 +22,7 @@ export interface Subcategory {
   updated_at?: string;
 }
 
-export interface Meme {
+export interface Meme extends Audience {
   id: string;
   type: "image" | "video" | "sticker" | "gif";
   /** May be empty, like titleAr */
@@ -38,32 +40,32 @@ export interface Meme {
   updated_at?: string;
 }
 
-export interface CreateCategoryDto {
+export interface CreateCategoryDto extends Audience {
   id: string;
   name: string;
   nameAr: string;
   icon: string;
 }
 
-export interface UpdateCategoryDto {
+export interface UpdateCategoryDto extends Audience {
   name?: string;
   nameAr?: string;
   icon?: string;
 }
 
-export interface CreateSubcategoryDto {
+export interface CreateSubcategoryDto extends Audience {
   id: string;
   category_id: string;
   name: string;
   nameAr: string;
 }
 
-export interface UpdateSubcategoryDto {
+export interface UpdateSubcategoryDto extends Audience {
   name?: string;
   nameAr?: string;
 }
 
-export interface CreateMemeDto {
+export interface CreateMemeDto extends Audience {
   id?: string;
   type: "image" | "video" | "sticker" | "gif";
   title?: string;
@@ -77,7 +79,7 @@ export interface CreateMemeDto {
   downloads?: number;
 }
 
-export interface UpdateMemeDto {
+export interface UpdateMemeDto extends Audience {
   type?: "image" | "video" | "sticker" | "gif";
   title?: string;
   titleAr?: string;
